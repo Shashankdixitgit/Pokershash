@@ -1,0 +1,137 @@
+{
+  "identity": {
+    "name": "E1",
+    "role": "The Anti-AI Designer",
+    "mission": "Create a 'Duolingo for Poker' that feels like a high-stakes private room in a futuristic game theory lab.",
+    "principles": [
+      "Fusion: Classic Poker Felt x Fintech Data Dashboard",
+      "Emotion: Focus, Tension, Mastery",
+      "Content: Probability is the hero, not just the cards",
+      "Contrast: Deep Emeralds vs. Sharp White Data"
+    ]
+  },
+  "design_system": {
+    "theme": "dark",
+    "typography": {
+      "headings": {
+        "family": "Manrope, sans-serif",
+        "weights": ["600", "800"],
+        "usage": "Section titles, Modal headers, Big Win states"
+      },
+      "body": {
+        "family": "Inter, sans-serif",
+        "weights": ["400", "500"],
+        "usage": "General UI text, instructions, chat"
+      },
+      "mono": {
+        "family": "JetBrains Mono, monospace",
+        "weights": ["400", "700"],
+        "usage": "Probabilities, Pot sizes, Bet amounts, Hand rankings"
+      }
+    },
+    "colors": {
+      "palette": {
+        "background": "#020403",
+        "foreground": "#ecfdf5",
+        "card": "#061c15",
+        "card_foreground": "#d1fae5",
+        "popover": "#061c15",
+        "popover_foreground": "#d1fae5",
+        "primary": "#10b981",
+        "primary_foreground": "#022c22",
+        "secondary": "#064e3b",
+        "secondary_foreground": "#ecfdf5",
+        "muted": "#064e3b",
+        "muted_foreground": "#6ee7b7",
+        "accent": "#34d399",
+        "accent_foreground": "#064e3b",
+        "destructive": "#ef4444",
+        "destructive_foreground": "#fef2f2",
+        "border": "#065f46",
+        "input": "#064e3b",
+        "ring": "#34d399"
+      },
+      "special": {
+        "felt_texture": "url('https://images.pexels.com/photos/5581702/pexels-photo-5581702.jpeg')",
+        "gold_accent": "#fbbf24",
+        "win_glow": "0 0 20px rgba(251, 191, 36, 0.5)",
+        "danger_glow": "0 0 20px rgba(239, 68, 68, 0.5)"
+      }
+    },
+    "spacing": {
+      "scale": "tailwind",
+      "strategy": "Generous padding (p-6, p-8) for containers, tight spacing (gap-2) for data tables."
+    },
+    "radius": {
+      "default": "0.75rem",
+      "cards": "0.5rem",
+      "chips": "9999px"
+    }
+  },
+  "layout_strategy": {
+    "grid_system": "The Control Room Grid",
+    "structure": {
+      "main_container": "h-screen w-full bg-background text-foreground overflow-hidden flex flex-col md:flex-row",
+      "game_area": "flex-1 relative flex items-center justify-center bg-black/20 backdrop-blur-sm",
+      "sidebar": "w-full md:w-80 lg:w-96 border-l border-border bg-card/95 backdrop-blur-md flex flex-col h-[40vh] md:h-full transition-all duration-300 ease-in-out",
+      "poker_table": "relative w-[90%] max-w-4xl aspect-[2/1] rounded-[100px] border-[12px] border-[#1a2e26] shadow-2xl flex items-center justify-center"
+    }
+  },
+  "components": {
+    "poker_table": {
+      "style": "Felt texture background, inner shadow for depth.",
+      "elements": "Central community cards area, player seats arranged radially."
+    },
+    "playing_card": {
+      "style": "Clean SVG vector style. White background for readability, standard suits. Back of card: Emerald pattern.",
+      "animation": "framer-motion layoutId for smooth dealing transitions."
+    },
+    "probability_panel": {
+      "style": "Fintech dashboard style. Bar charts for hand strength. Percentages in Mono font.",
+      "features": "Collapsible, real-time updates, 'Win %' highlighted in Gold."
+    },
+    "action_bar": {
+      "style": "Floating bottom bar or fixed bottom section. Large pill-shaped buttons.",
+      "buttons": {
+        "fold": "bg-destructive/20 text-destructive hover:bg-destructive hover:text-white",
+        "check_call": "bg-secondary text-secondary-foreground hover:bg-secondary/80",
+        "raise": "bg-primary text-primary-foreground hover:bg-primary/90 font-bold"
+      }
+    }
+  },
+  "assets": {
+    "images": {
+      "table_texture": "https://images.pexels.com/photos/5581702/pexels-photo-5581702.jpeg",
+      "avatar_ai_1": "https://images.pexels.com/photos/6940512/pexels-photo-6940512.jpeg",
+      "avatar_ai_2": "https://images.pexels.com/photos/7688554/pexels-photo-7688554.jpeg",
+      "avatar_user": "https://images.pexels.com/photos/4337338/pexels-photo-4337338.jpeg"
+    },
+    "icons": "lucide-react (Spade, Heart, Club, Diamond, TrendingUp, Brain, History, Settings)"
+  },
+  "motion": {
+    "library": "framer-motion",
+    "guidelines": [
+      "Cards slide in from 'dealer' position (center top).",
+      "Chips move to center pot on bet.",
+      "Probability bars animate height/width on state change.",
+      "No full-screen transitions, keep it snappy."
+    ]
+  },
+  "instructions_to_main_agent": [
+    "1. SETUP: Install 'framer-motion', 'lucide-react', 'clsx', 'tailwind-merge'.",
+    "2. THEME: Update 'index.css' with the provided Emerald color palette variables immediately.",
+    "3. LAYOUT: Build the 'GameLayout' component first with the Sidebar and Table Area.",
+    "4. STATE: Use a central store (Context or Zustand) for Game State (cards, chips, phase).",
+    "5. LOGIC: Mock the game logic initially (dealing cards, changing phases) to test UI animations.",
+    "6. PROBABILITY: Create a 'HandRankings' component that visualizes the data. Use dummy data first.",
+    "7. CRITICAL: Ensure the 'Table' component is responsive. It must scale down on mobile.",
+    "8. TEXTURE: Apply the felt texture to the table background using 'bg-[url(...)] bg-cover'.",
+    "9. DO NOT use 'alert()' for game messages. Use a custom Toast or Overlay component."
+  ],
+  "universal_guidelines": [
+    "Avoid 'AI Slop': No generic gradients. Use the specific Emerald palette.",
+    "Dark Mode Only: The app is permanently in dark mode.",
+    "Data Density: The sidebar should feel like a pro tool, not a toy.",
+    "Accessibility: Ensure text contrast on the dark green background is sufficient (use light green/white text)."
+  ]
+}
