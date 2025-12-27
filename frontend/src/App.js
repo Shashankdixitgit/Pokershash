@@ -319,24 +319,6 @@ function GameProvider({ children }) {
     }
   }, [gameId, settings.showCoaching, userId, playSoundIfEnabled, tournamentInfo, loadStats]);
 
-  const loadStats = useCallback(async () => {
-    try {
-      const res = await api.getStats(userId);
-      setStats(res.data);
-    } catch (e) {
-      console.log("Stats not loaded");
-    }
-  }, [userId]);
-
-  const loadHistory = useCallback(async () => {
-    try {
-      const res = await api.getHistory(userId);
-      setHistory(res.data.history || []);
-    } catch (e) {
-      console.log("History not loaded");
-    }
-  }, [userId]);
-
   useEffect(() => {
     loadStats();
     loadHistory();
