@@ -524,15 +524,21 @@ async def create_game(request: CreateGameRequest):
     )
     players.append(human_player)
     
-    # AI players
-    ai_names = random.sample(AI_NAMES, settings.table_size - 1)
-    for i, name in enumerate(ai_names):
+    # AI players with personalities
+    ai_selections = random.sample(AI_NAMES, settings.table_size - 1)
+    for i, (name, personality_type) in enumerate(ai_selections):
+        personality = AI_PERSONALITIES[personality_type]
         ai_player = Player(
             id=str(uuid.uuid4()),
             name=name,
             chips=settings.starting_chips,
             is_human=False,
-            position=i + 1
+            position=i + 1,
+            personality=personality_type,
+            aggression=personality["aggression"] + random.uniform(-0.1, 0.1),  # Slight variation
+            tightness=personality["tightness"] + random.uniform(-0.1, 0.1),
+            bluff_frequency=personality["bluff_frequency"],
+            tell_pattern=personality["tell"]
         )
         players.append(ai_player)
     
