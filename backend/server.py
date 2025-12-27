@@ -96,6 +96,7 @@ class GameState(BaseModel):
     hand_number: int = 1
     last_action: Optional[str] = None
     game_log: List[str] = []
+    ai_difficulty: str = "casual"  # Store difficulty setting
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     # Hand replay data
     hand_history: List[Dict[str, Any]] = []  # Stores each action for replay
