@@ -83,6 +83,25 @@ function GameProvider({ children }) {
     }
   }, [settings.soundEnabled]);
 
+  // Load stats - defined early so it can be used in callbacks
+  const loadStats = useCallback(async () => {
+    try {
+      const res = await api.getStats(userId);
+      setStats(res.data);
+    } catch (e) {
+      console.log("Stats not loaded");
+    }
+  }, [userId]);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const res = await api.getHistory(userId);
+      setHistory(res.data.history || []);
+    } catch (e) {
+      console.log("History not loaded");
+    }
+  }, [userId]);
+
   const createNewGame = useCallback(async () => {
     setLoading(true);
     setTournamentInfo(null);
