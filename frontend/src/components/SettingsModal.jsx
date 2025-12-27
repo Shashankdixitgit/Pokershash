@@ -176,11 +176,18 @@ export default function SettingsModal({ open, onOpenChange }) {
                 <SelectValue placeholder="Select difficulty" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="easy">Easy - For beginners</SelectItem>
-                <SelectItem value="adaptive">Adaptive - Adjusts to your skill</SelectItem>
-                <SelectItem value="hard">Hard - Challenge mode</SelectItem>
+                <SelectItem value="learner">Learner - AI folds easily</SelectItem>
+                <SelectItem value="casual">Casual Player - Balanced play</SelectItem>
+                <SelectItem value="pro">Pro Poker - Competitive AI</SelectItem>
+                <SelectItem value="royal">Royal Poker - Expert level</SelectItem>
               </SelectContent>
             </Select>
+            <p className="text-xs text-muted-foreground">
+              {settings.aiDifficulty === "learner" && "Perfect for learning basics. AI will fold more often."}
+              {settings.aiDifficulty === "casual" && "Balanced gameplay for casual practice."}
+              {settings.aiDifficulty === "pro" && "Competitive AI that rarely folds without reason."}
+              {settings.aiDifficulty === "royal" && "Expert opponents. They won't back down easily!"}
+            </p>
           </div>
         </div>
 
