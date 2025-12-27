@@ -32,8 +32,8 @@ export default function PlayerSeat({ player, isCurrentTurn, isDealer, showAction
               animate={{ scale: 1, opacity: 1 }}
               transition={{ delay: i * 0.1 }}
               style={{ 
-                marginLeft: i > 0 ? -15 : 0,
-                transform: `rotate(${i === 0 ? -5 : 5}deg)`,
+                marginLeft: i > 0 ? -20 : 0,
+                transform: `rotate(${i === 0 ? -6 : 6}deg)`,
                 zIndex: i
               }}
             >
@@ -47,33 +47,28 @@ export default function PlayerSeat({ player, isCurrentTurn, isDealer, showAction
         </div>
       )}
 
-      {/* Chip stack */}
-      <div className="flex gap-0.5 mb-1">
-        <div className="w-4 h-4 rounded-full bg-gray-200 border border-gray-400 shadow-sm" />
-        <div className="w-4 h-4 rounded-full bg-red-500 border border-red-700 shadow-sm" style={{ marginTop: -2 }} />
-        <div className="w-4 h-4 rounded-full bg-blue-500 border border-blue-700 shadow-sm" style={{ marginTop: -4 }} />
-      </div>
-
-      {/* Name plate */}
+      {/* Name plate - Simple like reference */}
       <div className={cn(
-        "relative rounded-lg overflow-hidden min-w-[80px]",
+        "relative rounded-lg overflow-hidden shadow-lg",
         isCurrentTurn && "ring-2 ring-yellow-400 ring-offset-2 ring-offset-transparent"
       )}>
         {/* Chips amount - red bar */}
-        <div className="bg-red-600 text-white text-center py-1 px-3 text-sm font-bold">
+        <div className="bg-[#c0392b] text-white text-center py-1.5 px-5 text-sm font-bold min-w-[90px]">
           ${player.chips}
         </div>
-        {/* Name - gray bar */}
+        {/* Name - colored bar based on player type */}
         <div className={cn(
-          "text-center py-1 px-3 text-sm font-medium",
-          player.is_human ? "bg-yellow-500 text-black" : "bg-gray-600 text-white"
+          "text-center py-1.5 px-5 text-sm font-semibold min-w-[90px]",
+          player.is_human 
+            ? "bg-[#f1c40f] text-black" 
+            : "bg-[#7f8c8d] text-white"
         )}>
           {player.name}
         </div>
         
         {/* Dealer button */}
         {isDealer && (
-          <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-white text-red-600 text-xs font-bold flex items-center justify-center border border-red-600 shadow">
+          <div className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-white text-[#c0392b] text-xs font-bold flex items-center justify-center border-2 border-[#c0392b] shadow-md">
             D
           </div>
         )}
@@ -84,16 +79,14 @@ export default function PlayerSeat({ player, isCurrentTurn, isDealer, showAction
         <motion.div
           initial={{ scale: 0, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
-          className="mt-2 px-3 py-1 bg-white rounded-full text-gray-800 text-sm font-medium shadow-lg"
-          style={{
-            position: 'relative',
-          }}
+          className="mt-2 relative"
         >
-          {actionText}
-          {/* Speech bubble tail */}
-          <div 
-            className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-white rotate-45"
-          />
+          {/* Bubble */}
+          <div className="px-4 py-1.5 bg-white rounded-full text-gray-800 text-sm font-semibold shadow-lg">
+            {actionText}
+          </div>
+          {/* Pointer */}
+          <div className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-3 h-3 bg-white rotate-45 shadow-sm" />
         </motion.div>
       )}
 
@@ -102,7 +95,7 @@ export default function PlayerSeat({ player, isCurrentTurn, isDealer, showAction
         <motion.div
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
-          className="mt-2 px-4 py-1 bg-yellow-400 text-black text-sm font-bold rounded-full shadow-lg"
+          className="mt-2 px-4 py-1.5 bg-[#f1c40f] text-black text-sm font-bold rounded-full shadow-lg"
         >
           WINNER!
         </motion.div>

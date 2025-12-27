@@ -8,18 +8,11 @@ const SUIT_SYMBOLS = {
   spades: "♠",
 };
 
-const SUIT_COLORS = {
-  hearts: "#dc2626",
-  diamonds: "#dc2626",
-  clubs: "#1f2937",
-  spades: "#1f2937",
-};
-
 export default function PlayingCard({ card, size = "md", faceDown = false, className }) {
   const sizes = {
-    sm: { w: 40, h: 56, rank: 'text-sm', suit: 'text-base', center: 'text-xl' },
-    md: { w: 52, h: 72, rank: 'text-base', suit: 'text-lg', center: 'text-2xl' },
-    lg: { w: 64, h: 88, rank: 'text-lg', suit: 'text-xl', center: 'text-3xl' },
+    sm: { w: 44, h: 62 },
+    md: { w: 56, h: 78 },
+    lg: { w: 68, h: 95 },
   };
   const s = sizes[size];
 
@@ -30,16 +23,25 @@ export default function PlayingCard({ card, size = "md", faceDown = false, class
         style={{ 
           width: s.w, 
           height: s.h,
-          background: 'linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%)',
-          border: '2px solid white',
+          background: 'linear-gradient(145deg, #2563eb 0%, #1d4ed8 100%)',
+          border: '3px solid #fff',
+          boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
         }}
         data-testid="card-face-down"
       >
-        <div className="w-full h-full flex items-center justify-center">
+        <div className="w-full h-full flex items-center justify-center p-1">
           <div 
-            className="w-[80%] h-[85%] rounded border border-white/30"
+            className="w-full h-full rounded border-2 border-white/20"
             style={{
-              backgroundImage: `repeating-linear-gradient(45deg, transparent, transparent 3px, rgba(255,255,255,0.1) 3px, rgba(255,255,255,0.1) 6px)`
+              backgroundImage: `
+                repeating-linear-gradient(
+                  45deg,
+                  transparent,
+                  transparent 4px,
+                  rgba(255,255,255,0.08) 4px,
+                  rgba(255,255,255,0.08) 8px
+                )
+              `
             }}
           />
         </div>
@@ -50,37 +52,54 @@ export default function PlayingCard({ card, size = "md", faceDown = false, class
   if (!card) return null;
 
   const symbol = SUIT_SYMBOLS[card.suit];
-  const color = SUIT_COLORS[card.suit];
+  const isRed = card.suit === 'hearts' || card.suit === 'diamonds';
+  const color = isRed ? '#dc2626' : '#1a1a1a';
 
   return (
     <motion.div
       initial={{ rotateY: 180, opacity: 0 }}
       animate={{ rotateY: 0, opacity: 1 }}
       transition={{ duration: 0.3 }}
-      className={cn("rounded-lg shadow-lg relative", className)}
+      className={cn("rounded-lg shadow-lg relative overflow-hidden", className)}
       style={{ 
         width: s.w, 
         height: s.h,
-        background: 'linear-gradient(180deg, #ffffff 0%, #f5f5f5 100%)',
-        border: '1px solid #ccc',
+        background: '#ffffff',
+        border: '1px solid #e5e5e5',
+        boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
       }}
       data-testid={`card-${card.rank}-${card.suit}`}
     >
-      {/* Top left */}
-      <div className="absolute top-1 left-1.5 flex flex-col items-center leading-tight" style={{ color }}>
-        <span className={cn("font-bold", s.rank)}>{card.rank}</span>
-        <span className={s.suit}>{symbol}</span>
+      {/* Top left corner */}
+      <div 
+        className="absolute top-1.5 left-2 flex flex-col items-center"
+        style={{ color, lineHeight: 1 }}
+      >
+        <span className="text-lg font-bold" style={{ fontFamily: 'Georgia, serif' }}>
+          {card.rank}
+        </span>
+        <span className="text-xl -mt-1">{symbol}</span>
       </div>
 
-      {/* Center */}
+      {/* Center suit - large */}
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className={cn("font-bold", s.center)} style={{ color }}>{symbol}</span>
+        <span 
+          className="text-4xl opacity-90"
+          style={{ color }}
+        >
+          {symbol}
+        </span>
       </div>
 
-      {/* Bottom right - rotated */}
-      <div className="absolute bottom-1 right-1.5 flex flex-col items-center leading-tight rotate-180" style={{ color }}>
-        <span className={cn("font-bold", s.rank)}>{card.rank}</span>
-        <span className={s.suit}>{symbol}</span>
+      {/* Bottom right corner - rotated */}
+      <div 
+        className="absolute bottom-1.5 right-2 flex flex-col items-center rotate-180"
+        style={{ color, lineHeight: 1 }}
+      >
+        <span className="text-lg font-bold" style={{ fontFamily: 'Georgia, serif' }}>
+          {card.rank}
+        </span>
+        <span className="text-xl -mt-1">{symbol}</span>
       </div>
     </motion.div>
   );

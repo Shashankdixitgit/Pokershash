@@ -10,65 +10,70 @@ export default function PokerTable() {
 
   // Position players around an oval table like the reference
   const getPlayerStyle = (index, total) => {
-    // Positions for 6 players around oval
     const positions = {
       6: [
         // Bottom center (You)
-        { bottom: '-80px', left: '50%', transform: 'translateX(-50%)' },
+        { bottom: '-90px', left: '50%', transform: 'translateX(-50%)' },
         // Bottom left
-        { bottom: '60px', left: '5%' },
+        { bottom: '50px', left: '2%' },
         // Top left
-        { top: '60px', left: '5%' },
+        { top: '50px', left: '2%' },
         // Top center
-        { top: '-80px', left: '50%', transform: 'translateX(-50%)' },
+        { top: '-90px', left: '50%', transform: 'translateX(-50%)' },
         // Top right
-        { top: '60px', right: '5%' },
+        { top: '50px', right: '2%' },
         // Bottom right
-        { bottom: '60px', right: '5%' },
+        { bottom: '50px', right: '2%' },
       ],
       4: [
-        { bottom: '-80px', left: '50%', transform: 'translateX(-50%)' },
-        { top: '50%', left: '-5%', transform: 'translateY(-50%)' },
-        { top: '-80px', left: '50%', transform: 'translateX(-50%)' },
-        { top: '50%', right: '-5%', transform: 'translateY(-50%)' },
+        { bottom: '-90px', left: '50%', transform: 'translateX(-50%)' },
+        { top: '50%', left: '-8%', transform: 'translateY(-50%)' },
+        { top: '-90px', left: '50%', transform: 'translateX(-50%)' },
+        { top: '50%', right: '-8%', transform: 'translateY(-50%)' },
       ],
       8: [
-        { bottom: '-80px', left: '50%', transform: 'translateX(-50%)' },
-        { bottom: '40px', left: '0%' },
-        { top: '50%', left: '-5%', transform: 'translateY(-50%)' },
-        { top: '40px', left: '0%' },
-        { top: '-80px', left: '50%', transform: 'translateX(-50%)' },
-        { top: '40px', right: '0%' },
-        { top: '50%', right: '-5%', transform: 'translateY(-50%)' },
-        { bottom: '40px', right: '0%' },
+        { bottom: '-90px', left: '50%', transform: 'translateX(-50%)' },
+        { bottom: '30px', left: '-2%' },
+        { top: '50%', left: '-8%', transform: 'translateY(-50%)' },
+        { top: '30px', left: '-2%' },
+        { top: '-90px', left: '50%', transform: 'translateX(-50%)' },
+        { top: '30px', right: '-2%' },
+        { top: '50%', right: '-8%', transform: 'translateY(-50%)' },
+        { bottom: '30px', right: '-2%' },
       ],
     };
     return positions[total]?.[index] || positions[6][index] || {};
   };
 
   return (
-    <div className="relative" style={{ width: '750px', height: '400px' }} data-testid="poker-table">
+    <div className="relative" style={{ width: '800px', height: '420px' }} data-testid="poker-table">
       {/* Oval table */}
       <div 
-        className="absolute inset-0 rounded-[200px] border-8 border-[#3d2817]"
+        className="absolute inset-0 rounded-[200px]"
         style={{
-          background: 'radial-gradient(ellipse at center, #2d7a4d 0%, #1f5c38 60%, #165a32 100%)',
-          boxShadow: 'inset 0 0 60px rgba(0,0,0,0.3), 0 8px 32px rgba(0,0,0,0.5)'
+          background: 'radial-gradient(ellipse at center, #2e8b57 0%, #228b22 50%, #1e7a1e 100%)',
+          border: '12px solid #5d4037',
+          boxShadow: 'inset 0 0 80px rgba(0,0,0,0.25), 0 8px 32px rgba(0,0,0,0.4)'
         }}
       >
-        {/* Inner border */}
-        <div className="absolute inset-6 rounded-[180px] border-2 border-[#1a4a2d] opacity-50" />
+        {/* Inner felt border */}
+        <div className="absolute inset-8 rounded-[160px] border-2 border-[#1a5c1a]/40" />
         
         {/* Center content - Pot and Community Cards */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          {/* Pot */}
-          <div className="flex items-center gap-2 mb-4">
-            <div className="relative">
-              <div className="w-6 h-6 rounded-full bg-gray-300 border-2 border-gray-400 absolute" style={{ top: 0 }} />
-              <div className="w-6 h-6 rounded-full bg-red-500 border-2 border-red-700 absolute" style={{ top: -4 }} />
-              <div className="w-6 h-6 rounded-full bg-blue-500 border-2 border-blue-700 relative" style={{ top: -8 }} />
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
+          {/* Pot display */}
+          <div className="flex items-center gap-3">
+            {/* Chip stack icon */}
+            <div className="relative w-8 h-10">
+              <div className="absolute bottom-0 w-8 h-2 rounded-full bg-gray-300 border border-gray-400" />
+              <div className="absolute bottom-2 w-8 h-2 rounded-full bg-red-500 border border-red-600" />
+              <div className="absolute bottom-4 w-8 h-2 rounded-full bg-blue-500 border border-blue-600" />
+              <div className="absolute bottom-6 w-8 h-2 rounded-full bg-green-600 border border-green-700" />
             </div>
-            <span className="text-white text-4xl font-bold ml-3" style={{ textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
+            <span 
+              className="text-white text-4xl font-bold"
+              style={{ textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}
+            >
               ${game.pot}
             </span>
           </div>
@@ -79,17 +84,21 @@ export default function PokerTable() {
               game.community_cards.map((card, i) => (
                 <motion.div
                   key={i}
-                  initial={{ opacity: 0, y: -20, rotateY: 180 }}
+                  initial={{ opacity: 0, y: -30, rotateY: 180 }}
                   animate={{ opacity: 1, y: 0, rotateY: 0 }}
-                  transition={{ delay: i * 0.15 }}
+                  transition={{ delay: i * 0.15, duration: 0.4 }}
                 >
                   <PlayingCard card={card} size="md" />
                 </motion.div>
               ))
             ) : (
-              // Placeholder cards
+              // Placeholder cards - subtle outlines
               [...Array(5)].map((_, i) => (
-                <div key={i} className="w-12 h-16 rounded-lg bg-black/20 border border-white/10" />
+                <div 
+                  key={i} 
+                  className="rounded-lg border-2 border-dashed border-white/20"
+                  style={{ width: 56, height: 78 }}
+                />
               ))
             )}
           </div>
