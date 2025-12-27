@@ -1,51 +1,190 @@
-import { useEffect } from "react";
+import { useState, useEffect, createContext, useContext, useCallback } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import axios from "axios";
+import { Toaster } from "@/components/ui/sonner";
+import { toast } from "sonner";
+import PokerGame from "@/components/PokerGame";
+import SettingsModal from "@/components/SettingsModal";
+import HandHistoryModal from "@/components/HandHistoryModal";
+import StatsPanel from "@/components/StatsPanel";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
+// Game Context
+export const GameContext = createContext(null);
+
+export const useGame = () => useContext(GameContext);
+
+// API Helper
+export const api = {
+  createGame: (settings) => axios.post(`${API}/game/create`, { settings }),
+  startHand: (gameId) => axios.post(`${API}/game/${gameId}/start`),
+  getGame: (gameId) => axios.get(`${API}/game/${gameId}`),
+  playerAction: (gameId, action, amount = 0) => 
+    axios.post(`${API}/game/action`, { game_id: gameId, action, amount }),
+  getCoaching: (gameId) => axios.post(`${API}/game/${gameId}/coaching`),
+  getStats: (userId) => axios.get(`${API}/stats/${userId}`),
+  getHistory: (userId) => axios.get(`${API}/history/${userId}`),
+  updateStats: (userId, won, potSize, handStrength) =>
+    axios.post(`${API}/stats/${userId}/update?won=${won}&pot_size=${potSize}${handStrength ? `&hand_strength=${handStrength}` : ''}`),
+};
+
+function GameProvider({ children }) {
+  const [gameId, setGameId] = useState(null);
+  const [game, setGame] = useState(null);
+  const [probabilities, setProbabilities] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [settings, setSettings] = useState({
+    tableSize: 6,
+    startingChips: 1000,
+    smallBlind: 10,
+    bigBlind: 20,
+    showProbabilities: true,
+    showCoaching: true,
+    aiDifficulty: "adaptive",
+  });
+  const [coaching, setCoaching] = useState(null);
+  const [userId] = useState(() => localStorage.getItem('poker_user_id') || (() => {
+    const id = crypto.randomUUID();
+    localStorage.setItem('poker_user_id', id);
+    return id;
+  })());
+  const [stats, setStats] = useState(null);
+  const [history, setHistory] = useState([]);
+
+  const createNewGame = useCallback(async () => {
+    setLoading(true);
     try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
+      const res = await api.createGame({
+        table_size: settings.tableSize,
+        starting_chips: settings.startingChips,
+        small_blind: settings.smallBlind,
+        big_blind: settings.bigBlind,
+        show_probabilities: settings.showProbabilities,
+        show_coaching: settings.showCoaching,
+        ai_difficulty: settings.aiDifficulty,
+      });
+      setGameId(res.data.game_id);
+      toast.success("Game created! Click 'Deal' to start.");
     } catch (e) {
-      console.error(e, `errored out requesting / api`);
+      console.error(e);
+      toast.error("Failed to create game");
     }
-  };
+    setLoading(false);
+  }, [settings]);
+
+  const startHand = useCallback(async () => {
+    if (!gameId) return;
+    setLoading(true);
+    setCoaching(null);
+    try {
+      const res = await api.startHand(gameId);
+      setGame(res.data.game);
+      setProbabilities(res.data.probabilities);
+      toast.success("Cards dealt!");
+    } catch (e) {
+      console.error(e);
+      toast.error(e.response?.data?.detail || "Failed to start hand");
+    }
+    setLoading(false);
+  }, [gameId]);
+
+  const performAction = useCallback(async (action, amount = 0) => {
+    if (!gameId) return;
+    setLoading(true);
+    try {
+      const res = await api.playerAction(gameId, action, amount);
+      setGame(res.data.game);
+      setProbabilities(res.data.probabilities);
+      
+      // Check if hand is over
+      if (res.data.game.phase === "showdown" || res.data.game.phase === "finished") {
+        const humanPlayer = res.data.game.players.find(p => p.is_human);
+        const won = res.data.game.winner_id === humanPlayer?.id;
+        
+        // Update stats
+        await api.updateStats(userId, won, res.data.game.pot, res.data.game.winner_hand);
+        loadStats();
+        
+        // Get coaching insight
+        if (settings.showCoaching) {
+          try {
+            const coachRes = await api.getCoaching(gameId);
+            if (coachRes.data.insight) {
+              setCoaching(coachRes.data.insight);
+            }
+          } catch (e) {
+            console.log("Coaching not available");
+          }
+        }
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error(e.response?.data?.detail || "Action failed");
+    }
+    setLoading(false);
+  }, [gameId, settings.showCoaching, userId]);
+
+  const loadStats = useCallback(async () => {
+    try {
+      const res = await api.getStats(userId);
+      setStats(res.data);
+    } catch (e) {
+      console.log("Stats not loaded");
+    }
+  }, [userId]);
+
+  const loadHistory = useCallback(async () => {
+    try {
+      const res = await api.getHistory(userId);
+      setHistory(res.data.history || []);
+    } catch (e) {
+      console.log("History not loaded");
+    }
+  }, [userId]);
 
   useEffect(() => {
-    helloWorldApi();
-  }, []);
+    loadStats();
+    loadHistory();
+  }, [loadStats, loadHistory]);
+
+  const value = {
+    gameId,
+    game,
+    probabilities,
+    loading,
+    settings,
+    setSettings,
+    coaching,
+    setCoaching,
+    stats,
+    history,
+    createNewGame,
+    startHand,
+    performAction,
+    loadStats,
+    loadHistory,
+  };
 
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
-    </div>
+    <GameContext.Provider value={value}>
+      {children}
+    </GameContext.Provider>
   );
-};
+}
 
 function App() {
   return (
-    <div className="App">
+    <div className="App min-h-screen bg-background">
       <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
+        <GameProvider>
+          <Routes>
+            <Route path="/" element={<PokerGame />} />
+          </Routes>
+          <Toaster position="top-center" richColors />
+        </GameProvider>
       </BrowserRouter>
     </div>
   );

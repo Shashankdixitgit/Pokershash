@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, HTTPException
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -6,10 +6,12 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+from typing import List, Optional, Dict, Any
 import uuid
 from datetime import datetime, timezone
-
+import random
+from enum import Enum
+from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -25,46 +27,771 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Card and Hand definitions
+SUITS = ['hearts', 'diamonds', 'clubs', 'spades']
+RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A']
+RANK_VALUES = {r: i for i, r in enumerate(RANKS)}
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
+class GamePhase(str, Enum):
+    WAITING = "waiting"
+    PREFLOP = "preflop"
+    FLOP = "flop"
+    TURN = "turn"
+    RIVER = "river"
+    SHOWDOWN = "showdown"
+    FINISHED = "finished"
+
+class PlayerAction(str, Enum):
+    FOLD = "fold"
+    CHECK = "check"
+    CALL = "call"
+    RAISE = "raise"
+    ALL_IN = "all_in"
+
+# Pydantic Models
+class Card(BaseModel):
+    suit: str
+    rank: str
+
+class Player(BaseModel):
+    id: str
+    name: str
+    chips: int = 1000
+    cards: List[Card] = []
+    is_human: bool = False
+    is_active: bool = True
+    current_bet: int = 0
+    has_acted: bool = False
+    is_all_in: bool = False
+    position: int = 0
+
+class GameState(BaseModel):
+    model_config = ConfigDict(extra="ignore")
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    players: List[Player] = []
+    community_cards: List[Card] = []
+    pot: int = 0
+    current_bet: int = 0
+    phase: GamePhase = GamePhase.WAITING
+    current_player_index: int = 0
+    dealer_index: int = 0
+    small_blind: int = 10
+    big_blind: int = 20
+    deck: List[Card] = []
+    winner_id: Optional[str] = None
+    winner_hand: Optional[str] = None
+    hand_number: int = 1
+    last_action: Optional[str] = None
+    game_log: List[str] = []
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class GameSettings(BaseModel):
+    table_size: int = 6
+    starting_chips: int = 1000
+    small_blind: int = 10
+    big_blind: int = 20
+    show_probabilities: bool = True
+    show_coaching: bool = True
+    ai_difficulty: str = "adaptive"
 
-# Add your routes to the router instead of directly to app
+class CreateGameRequest(BaseModel):
+    settings: GameSettings
+
+class PlayerActionRequest(BaseModel):
+    game_id: str
+    action: PlayerAction
+    amount: Optional[int] = 0
+
+class HandProbability(BaseModel):
+    hand_name: str
+    probability: float
+    is_possible: bool
+
+class CoachingInsight(BaseModel):
+    message: str
+    decision_quality: str
+
+class UserStats(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    user_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    total_hands: int = 0
+    hands_won: int = 0
+    total_chips_won: int = 0
+    total_chips_lost: int = 0
+    best_hand: Optional[str] = None
+    biggest_pot: int = 0
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+class HandHistory(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    user_id: str
+    hand_number: int
+    player_cards: List[Card]
+    community_cards: List[Card]
+    result: str
+    pot_size: int
+    hand_strength: Optional[str] = None
+    coaching_insight: Optional[str] = None
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+# Poker Logic Functions
+def create_deck() -> List[Card]:
+    deck = [Card(suit=s, rank=r) for s in SUITS for r in RANKS]
+    random.shuffle(deck)
+    return deck
+
+def deal_cards(deck: List[Card], count: int) -> List[Card]:
+    cards = deck[:count]
+    del deck[:count]
+    return cards
+
+def evaluate_hand(cards: List[Card]) -> tuple:
+    """Evaluate a poker hand and return (rank, tiebreaker, hand_name)"""
+    if len(cards) < 5:
+        return (0, [], "High Card")
+    
+    # Get all 5-card combinations
+    from itertools import combinations
+    best_rank = (0, [], "High Card")
+    
+    for combo in combinations(cards, 5):
+        rank = evaluate_five_cards(list(combo))
+        if rank[0] > best_rank[0] or (rank[0] == best_rank[0] and rank[1] > best_rank[1]):
+            best_rank = rank
+    
+    return best_rank
+
+def evaluate_five_cards(cards: List[Card]) -> tuple:
+    """Evaluate exactly 5 cards"""
+    ranks = sorted([RANK_VALUES[c.rank] for c in cards], reverse=True)
+    suits = [c.suit for c in cards]
+    
+    is_flush = len(set(suits)) == 1
+    is_straight = (max(ranks) - min(ranks) == 4 and len(set(ranks)) == 5) or ranks == [12, 3, 2, 1, 0]
+    
+    rank_counts = {}
+    for r in ranks:
+        rank_counts[r] = rank_counts.get(r, 0) + 1
+    
+    counts = sorted(rank_counts.values(), reverse=True)
+    
+    # Royal Flush
+    if is_flush and is_straight and 12 in ranks and 11 in ranks:
+        return (10, ranks, "Royal Flush")
+    
+    # Straight Flush
+    if is_flush and is_straight:
+        return (9, ranks, "Straight Flush")
+    
+    # Four of a Kind
+    if counts == [4, 1]:
+        quad = [r for r, c in rank_counts.items() if c == 4][0]
+        kicker = [r for r, c in rank_counts.items() if c == 1][0]
+        return (8, [quad, kicker], "Four of a Kind")
+    
+    # Full House
+    if counts == [3, 2]:
+        trips = [r for r, c in rank_counts.items() if c == 3][0]
+        pair = [r for r, c in rank_counts.items() if c == 2][0]
+        return (7, [trips, pair], "Full House")
+    
+    # Flush
+    if is_flush:
+        return (6, ranks, "Flush")
+    
+    # Straight
+    if is_straight:
+        return (5, ranks, "Straight")
+    
+    # Three of a Kind
+    if counts == [3, 1, 1]:
+        trips = [r for r, c in rank_counts.items() if c == 3][0]
+        kickers = sorted([r for r, c in rank_counts.items() if c == 1], reverse=True)
+        return (4, [trips] + kickers, "Three of a Kind")
+    
+    # Two Pair
+    if counts == [2, 2, 1]:
+        pairs = sorted([r for r, c in rank_counts.items() if c == 2], reverse=True)
+        kicker = [r for r, c in rank_counts.items() if c == 1][0]
+        return (3, pairs + [kicker], "Two Pair")
+    
+    # One Pair
+    if counts == [2, 1, 1, 1]:
+        pair = [r for r, c in rank_counts.items() if c == 2][0]
+        kickers = sorted([r for r, c in rank_counts.items() if c == 1], reverse=True)
+        return (2, [pair] + kickers, "One Pair")
+    
+    # High Card
+    return (1, ranks, "High Card")
+
+def calculate_hand_probabilities(hole_cards: List[Card], community_cards: List[Card]) -> List[HandProbability]:
+    """Calculate probabilities for each hand type using Monte Carlo simulation"""
+    if not hole_cards:
+        return get_default_probabilities()
+    
+    hand_counts = {
+        "Royal Flush": 0,
+        "Straight Flush": 0,
+        "Four of a Kind": 0,
+        "Full House": 0,
+        "Flush": 0,
+        "Straight": 0,
+        "Three of a Kind": 0,
+        "Two Pair": 0,
+        "One Pair": 0,
+        "High Card": 0
+    }
+    
+    known_cards = set((c.suit, c.rank) for c in hole_cards + community_cards)
+    remaining_deck = [Card(suit=s, rank=r) for s in SUITS for r in RANKS if (s, r) not in known_cards]
+    
+    cards_needed = 5 - len(community_cards)
+    simulations = 500
+    
+    for _ in range(simulations):
+        random.shuffle(remaining_deck)
+        simulated_community = community_cards + remaining_deck[:cards_needed]
+        all_cards = hole_cards + simulated_community
+        _, _, hand_name = evaluate_hand(all_cards)
+        hand_counts[hand_name] += 1
+    
+    probabilities = []
+    hand_order = ["Royal Flush", "Straight Flush", "Four of a Kind", "Full House", 
+                  "Flush", "Straight", "Three of a Kind", "Two Pair", "One Pair", "High Card"]
+    
+    for hand_name in hand_order:
+        prob = round((hand_counts[hand_name] / simulations) * 100)
+        probabilities.append(HandProbability(
+            hand_name=hand_name,
+            probability=prob,
+            is_possible=prob > 0
+        ))
+    
+    return probabilities
+
+def get_default_probabilities() -> List[HandProbability]:
+    hand_order = ["Royal Flush", "Straight Flush", "Four of a Kind", "Full House", 
+                  "Flush", "Straight", "Three of a Kind", "Two Pair", "One Pair", "High Card"]
+    return [HandProbability(hand_name=h, probability=0, is_possible=True) for h in hand_order]
+
+def get_ai_action(player: Player, game: GameState) -> tuple:
+    """Determine AI player action based on hand strength and game state"""
+    all_cards = player.cards + game.community_cards
+    hand_rank, _, _ = evaluate_hand(all_cards) if len(all_cards) >= 2 else (0, [], "")
+    
+    call_amount = game.current_bet - player.current_bet
+    pot_odds = call_amount / (game.pot + call_amount + 1)
+    
+    # Simple AI logic based on hand strength
+    if hand_rank >= 7:  # Full house or better
+        if random.random() < 0.8:
+            raise_amount = min(game.pot, player.chips)
+            return (PlayerAction.RAISE, raise_amount)
+        return (PlayerAction.CALL, call_amount)
+    
+    elif hand_rank >= 5:  # Straight or better
+        if random.random() < 0.6:
+            raise_amount = min(game.pot // 2, player.chips)
+            return (PlayerAction.RAISE, raise_amount)
+        return (PlayerAction.CALL, call_amount)
+    
+    elif hand_rank >= 3:  # Two pair or better
+        if call_amount == 0:
+            if random.random() < 0.4:
+                raise_amount = game.big_blind * 2
+                return (PlayerAction.RAISE, raise_amount)
+            return (PlayerAction.CHECK, 0)
+        elif pot_odds < 0.3:
+            return (PlayerAction.CALL, call_amount)
+        elif random.random() < 0.3:
+            return (PlayerAction.CALL, call_amount)
+        return (PlayerAction.FOLD, 0)
+    
+    elif hand_rank >= 2:  # One pair
+        if call_amount == 0:
+            return (PlayerAction.CHECK, 0)
+        elif pot_odds < 0.2 and random.random() < 0.5:
+            return (PlayerAction.CALL, call_amount)
+        elif random.random() < 0.2:
+            return (PlayerAction.CALL, call_amount)
+        return (PlayerAction.FOLD, 0)
+    
+    else:  # High card
+        if call_amount == 0:
+            if random.random() < 0.2:
+                raise_amount = game.big_blind
+                return (PlayerAction.RAISE, raise_amount)
+            return (PlayerAction.CHECK, 0)
+        elif random.random() < 0.1:
+            return (PlayerAction.CALL, call_amount)
+        return (PlayerAction.FOLD, 0)
+
+AI_NAMES = ["Alex", "Jordan", "Taylor", "Morgan", "Casey", "Riley", "Quinn", "Avery"]
+
+# API Routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Poker Learning Game API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
+@api_router.post("/game/create")
+async def create_game(request: CreateGameRequest):
+    settings = request.settings
     
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
+    # Create deck
+    deck = create_deck()
     
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+    # Create players
+    players = []
+    
+    # Human player
+    human_player = Player(
+        id=str(uuid.uuid4()),
+        name="You",
+        chips=settings.starting_chips,
+        is_human=True,
+        position=0
+    )
+    players.append(human_player)
+    
+    # AI players
+    ai_names = random.sample(AI_NAMES, settings.table_size - 1)
+    for i, name in enumerate(ai_names):
+        ai_player = Player(
+            id=str(uuid.uuid4()),
+            name=name,
+            chips=settings.starting_chips,
+            is_human=False,
+            position=i + 1
+        )
+        players.append(ai_player)
+    
+    game = GameState(
+        players=players,
+        deck=deck,
+        small_blind=settings.small_blind,
+        big_blind=settings.big_blind,
+        phase=GamePhase.WAITING
+    )
+    
+    # Save to database
+    game_dict = game.model_dump()
+    game_dict['created_at'] = game_dict['created_at'].isoformat()
+    await db.games.insert_one(game_dict)
+    
+    return {"game_id": game.id, "players": [p.model_dump() for p in players]}
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
+@api_router.post("/game/{game_id}/start")
+async def start_hand(game_id: str):
+    game_doc = await db.games.find_one({"id": game_id}, {"_id": 0})
+    if not game_doc:
+        raise HTTPException(status_code=404, detail="Game not found")
     
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
+    game = GameState(**game_doc)
     
-    return status_checks
+    # Reset for new hand
+    game.deck = create_deck()
+    game.community_cards = []
+    game.pot = 0
+    game.current_bet = 0
+    game.winner_id = None
+    game.winner_hand = None
+    game.game_log = []
+    
+    # Reset players
+    active_players = [p for p in game.players if p.chips > 0]
+    if len(active_players) < 2:
+        raise HTTPException(status_code=400, detail="Not enough players with chips")
+    
+    for player in game.players:
+        player.cards = []
+        player.is_active = player.chips > 0
+        player.current_bet = 0
+        player.has_acted = False
+        player.is_all_in = False
+    
+    # Move dealer
+    game.dealer_index = (game.dealer_index + 1) % len(game.players)
+    while not game.players[game.dealer_index].is_active:
+        game.dealer_index = (game.dealer_index + 1) % len(game.players)
+    
+    # Post blinds
+    sb_index = (game.dealer_index + 1) % len(game.players)
+    while not game.players[sb_index].is_active:
+        sb_index = (sb_index + 1) % len(game.players)
+    
+    bb_index = (sb_index + 1) % len(game.players)
+    while not game.players[bb_index].is_active:
+        bb_index = (bb_index + 1) % len(game.players)
+    
+    sb_player = game.players[sb_index]
+    bb_player = game.players[bb_index]
+    
+    sb_amount = min(game.small_blind, sb_player.chips)
+    bb_amount = min(game.big_blind, bb_player.chips)
+    
+    sb_player.chips -= sb_amount
+    sb_player.current_bet = sb_amount
+    bb_player.chips -= bb_amount
+    bb_player.current_bet = bb_amount
+    
+    game.pot = sb_amount + bb_amount
+    game.current_bet = bb_amount
+    
+    game.game_log.append(f"{sb_player.name} posts small blind ${sb_amount}")
+    game.game_log.append(f"{bb_player.name} posts big blind ${bb_amount}")
+    
+    # Deal hole cards
+    for player in game.players:
+        if player.is_active:
+            player.cards = deal_cards(game.deck, 2)
+    
+    # Set first to act (after big blind)
+    game.current_player_index = (bb_index + 1) % len(game.players)
+    while not game.players[game.current_player_index].is_active:
+        game.current_player_index = (game.current_player_index + 1) % len(game.players)
+    
+    game.phase = GamePhase.PREFLOP
+    game.hand_number += 1
+    
+    # Update database
+    game_dict = game.model_dump()
+    game_dict['created_at'] = game_dict['created_at'].isoformat()
+    await db.games.update_one({"id": game_id}, {"$set": game_dict})
+    
+    # Calculate probabilities for human player
+    human_player = next((p for p in game.players if p.is_human), None)
+    probabilities = calculate_hand_probabilities(human_player.cards if human_player else [], game.community_cards)
+    
+    return {
+        "game": game.model_dump(),
+        "probabilities": [p.model_dump() for p in probabilities]
+    }
+
+@api_router.post("/game/action")
+async def player_action(request: PlayerActionRequest):
+    game_doc = await db.games.find_one({"id": request.game_id}, {"_id": 0})
+    if not game_doc:
+        raise HTTPException(status_code=404, detail="Game not found")
+    
+    game = GameState(**game_doc)
+    current_player = game.players[game.current_player_index]
+    
+    if not current_player.is_human:
+        raise HTTPException(status_code=400, detail="Not player's turn")
+    
+    # Process action
+    game = process_action(game, current_player, request.action, request.amount)
+    
+    # Process AI actions until human's turn or phase ends
+    game = await process_ai_turns(game)
+    
+    # Update database
+    game_dict = game.model_dump()
+    game_dict['created_at'] = game_dict['created_at'].isoformat()
+    await db.games.update_one({"id": request.game_id}, {"$set": game_dict})
+    
+    # Calculate probabilities
+    human_player = next((p for p in game.players if p.is_human), None)
+    probabilities = calculate_hand_probabilities(human_player.cards if human_player else [], game.community_cards)
+    
+    return {
+        "game": game.model_dump(),
+        "probabilities": [p.model_dump() for p in probabilities]
+    }
+
+def process_action(game: GameState, player: Player, action: PlayerAction, amount: int) -> GameState:
+    call_amount = game.current_bet - player.current_bet
+    
+    if action == PlayerAction.FOLD:
+        player.is_active = False
+        game.game_log.append(f"{player.name} folds")
+    
+    elif action == PlayerAction.CHECK:
+        if call_amount > 0:
+            raise HTTPException(status_code=400, detail="Cannot check, must call or fold")
+        game.game_log.append(f"{player.name} checks")
+    
+    elif action == PlayerAction.CALL:
+        actual_call = min(call_amount, player.chips)
+        player.chips -= actual_call
+        player.current_bet += actual_call
+        game.pot += actual_call
+        if player.chips == 0:
+            player.is_all_in = True
+        game.game_log.append(f"{player.name} calls ${actual_call}")
+    
+    elif action == PlayerAction.RAISE:
+        total_bet = max(amount, game.current_bet + game.big_blind)
+        raise_amount = total_bet - player.current_bet
+        actual_raise = min(raise_amount, player.chips)
+        player.chips -= actual_raise
+        player.current_bet += actual_raise
+        game.pot += actual_raise
+        game.current_bet = player.current_bet
+        if player.chips == 0:
+            player.is_all_in = True
+        # Reset has_acted for other active players
+        for p in game.players:
+            if p.id != player.id and p.is_active and not p.is_all_in:
+                p.has_acted = False
+        game.game_log.append(f"{player.name} raises to ${player.current_bet}")
+    
+    player.has_acted = True
+    game.last_action = f"{player.name}: {action.value}"
+    
+    # Move to next player or phase
+    game = advance_game(game)
+    
+    return game
+
+def advance_game(game: GameState) -> GameState:
+    active_players = [p for p in game.players if p.is_active]
+    
+    # Check if only one player left
+    if len(active_players) == 1:
+        winner = active_players[0]
+        winner.chips += game.pot
+        game.winner_id = winner.id
+        game.phase = GamePhase.FINISHED
+        game.game_log.append(f"{winner.name} wins ${game.pot}!")
+        return game
+    
+    # Check if betting round is complete
+    players_to_act = [p for p in active_players if not p.has_acted and not p.is_all_in]
+    all_bets_equal = all(p.current_bet == game.current_bet or p.is_all_in for p in active_players)
+    
+    if not players_to_act and all_bets_equal:
+        # Move to next phase
+        game = next_phase(game)
+    else:
+        # Move to next player
+        game.current_player_index = (game.current_player_index + 1) % len(game.players)
+        while not game.players[game.current_player_index].is_active or game.players[game.current_player_index].is_all_in:
+            game.current_player_index = (game.current_player_index + 1) % len(game.players)
+    
+    return game
+
+def next_phase(game: GameState) -> GameState:
+    # Reset betting
+    for player in game.players:
+        player.current_bet = 0
+        player.has_acted = False
+    game.current_bet = 0
+    
+    # Deal community cards and advance phase
+    if game.phase == GamePhase.PREFLOP:
+        game.community_cards = deal_cards(game.deck, 3)
+        game.phase = GamePhase.FLOP
+        game.game_log.append(f"*** FLOP *** {format_cards(game.community_cards)}")
+    
+    elif game.phase == GamePhase.FLOP:
+        game.community_cards.extend(deal_cards(game.deck, 1))
+        game.phase = GamePhase.TURN
+        game.game_log.append(f"*** TURN *** {format_cards(game.community_cards)}")
+    
+    elif game.phase == GamePhase.TURN:
+        game.community_cards.extend(deal_cards(game.deck, 1))
+        game.phase = GamePhase.RIVER
+        game.game_log.append(f"*** RIVER *** {format_cards(game.community_cards)}")
+    
+    elif game.phase == GamePhase.RIVER:
+        game = determine_winner(game)
+        return game
+    
+    # Set first to act (after dealer)
+    game.current_player_index = (game.dealer_index + 1) % len(game.players)
+    while not game.players[game.current_player_index].is_active or game.players[game.current_player_index].is_all_in:
+        game.current_player_index = (game.current_player_index + 1) % len(game.players)
+        if game.current_player_index == game.dealer_index:
+            break
+    
+    return game
+
+def format_cards(cards: List[Card]) -> str:
+    return " ".join([f"{c.rank}{c.suit[0].upper()}" for c in cards])
+
+def determine_winner(game: GameState) -> GameState:
+    active_players = [p for p in game.players if p.is_active]
+    
+    best_hand = None
+    winners = []
+    
+    for player in active_players:
+        all_cards = player.cards + game.community_cards
+        hand_rank, tiebreaker, hand_name = evaluate_hand(all_cards)
+        
+        if best_hand is None or hand_rank > best_hand[0] or (hand_rank == best_hand[0] and tiebreaker > best_hand[1]):
+            best_hand = (hand_rank, tiebreaker, hand_name)
+            winners = [player]
+        elif hand_rank == best_hand[0] and tiebreaker == best_hand[1]:
+            winners.append(player)
+    
+    # Split pot among winners
+    pot_share = game.pot // len(winners)
+    for winner in winners:
+        winner.chips += pot_share
+    
+    game.winner_id = winners[0].id
+    game.winner_hand = best_hand[2]
+    game.phase = GamePhase.SHOWDOWN
+    
+    if len(winners) == 1:
+        game.game_log.append(f"{winners[0].name} wins ${game.pot} with {best_hand[2]}!")
+    else:
+        winner_names = ", ".join([w.name for w in winners])
+        game.game_log.append(f"Split pot! {winner_names} each win ${pot_share} with {best_hand[2]}!")
+    
+    return game
+
+async def process_ai_turns(game: GameState) -> GameState:
+    while game.phase not in [GamePhase.FINISHED, GamePhase.SHOWDOWN, GamePhase.WAITING]:
+        current_player = game.players[game.current_player_index]
+        
+        if current_player.is_human:
+            break
+        
+        if not current_player.is_active or current_player.is_all_in:
+            game.current_player_index = (game.current_player_index + 1) % len(game.players)
+            continue
+        
+        # Get AI decision
+        action, amount = get_ai_action(current_player, game)
+        game = process_action(game, current_player, action, amount)
+    
+    return game
+
+@api_router.get("/game/{game_id}")
+async def get_game(game_id: str):
+    game_doc = await db.games.find_one({"id": game_id}, {"_id": 0})
+    if not game_doc:
+        raise HTTPException(status_code=404, detail="Game not found")
+    
+    game = GameState(**game_doc)
+    human_player = next((p for p in game.players if p.is_human), None)
+    probabilities = calculate_hand_probabilities(human_player.cards if human_player else [], game.community_cards)
+    
+    return {
+        "game": game.model_dump(),
+        "probabilities": [p.model_dump() for p in probabilities]
+    }
+
+@api_router.get("/game/{game_id}/probabilities")
+async def get_probabilities(game_id: str):
+    game_doc = await db.games.find_one({"id": game_id}, {"_id": 0})
+    if not game_doc:
+        raise HTTPException(status_code=404, detail="Game not found")
+    
+    game = GameState(**game_doc)
+    human_player = next((p for p in game.players if p.is_human), None)
+    probabilities = calculate_hand_probabilities(human_player.cards if human_player else [], game.community_cards)
+    
+    return {"probabilities": [p.model_dump() for p in probabilities]}
+
+@api_router.post("/game/{game_id}/coaching")
+async def get_coaching_insight(game_id: str):
+    game_doc = await db.games.find_one({"id": game_id}, {"_id": 0})
+    if not game_doc:
+        raise HTTPException(status_code=404, detail="Game not found")
+    
+    game = GameState(**game_doc)
+    
+    if game.phase not in [GamePhase.SHOWDOWN, GamePhase.FINISHED]:
+        return {"insight": None}
+    
+    human_player = next((p for p in game.players if p.is_human), None)
+    if not human_player:
+        return {"insight": None}
+    
+    # Build context for AI coaching
+    player_cards = format_cards(human_player.cards) if human_player.cards else "unknown"
+    community = format_cards(game.community_cards) if game.community_cards else "none"
+    won = game.winner_id == human_player.id
+    
+    prompt = f"""You are a poker coach. Analyze this hand briefly in 1-2 sentences:
+    
+Player's hole cards: {player_cards}
+Community cards: {community}
+Final pot: ${game.pot}
+Result: {"Won" if won else "Lost"}
+Hand played: {game.winner_hand or "Unknown"}
+Game log: {'; '.join(game.game_log[-5:])}
+
+Provide a short, educational insight about the hand. Focus on pot odds, hand strength, or position. Be concise and helpful, not judgmental."""
+
+    try:
+        llm_key = os.environ.get('EMERGENT_LLM_KEY')
+        if not llm_key:
+            return {"insight": {"message": "Good hand! Keep learning and improving.", "decision_quality": "neutral"}}
+        
+        chat = LlmChat(
+            api_key=llm_key,
+            session_id=f"poker-coach-{game_id}",
+            system_message="You are a helpful poker coach. Keep responses to 1-2 sentences max."
+        ).with_model("openai", "gpt-5.2")
+        
+        user_message = UserMessage(text=prompt)
+        response = await chat.send_message(user_message)
+        
+        return {"insight": {"message": response, "decision_quality": "good" if won else "learning"}}
+    except Exception as e:
+        logging.error(f"Coaching AI error: {e}")
+        return {"insight": {"message": "Review your hand strength relative to the board.", "decision_quality": "neutral"}}
+
+@api_router.get("/stats/{user_id}")
+async def get_user_stats(user_id: str):
+    stats_doc = await db.user_stats.find_one({"user_id": user_id}, {"_id": 0})
+    if not stats_doc:
+        return UserStats(user_id=user_id).model_dump()
+    return stats_doc
+
+@api_router.post("/stats/{user_id}/update")
+async def update_user_stats(user_id: str, won: bool, pot_size: int, hand_strength: Optional[str] = None):
+    stats_doc = await db.user_stats.find_one({"user_id": user_id}, {"_id": 0})
+    
+    if not stats_doc:
+        stats = UserStats(user_id=user_id)
+    else:
+        stats = UserStats(**stats_doc)
+    
+    stats.total_hands += 1
+    if won:
+        stats.hands_won += 1
+        stats.total_chips_won += pot_size
+    else:
+        stats.total_chips_lost += pot_size
+    
+    if pot_size > stats.biggest_pot:
+        stats.biggest_pot = pot_size
+    
+    if hand_strength:
+        stats.best_hand = hand_strength
+    
+    stats_dict = stats.model_dump()
+    stats_dict['created_at'] = stats_dict['created_at'].isoformat()
+    await db.user_stats.update_one(
+        {"user_id": user_id},
+        {"$set": stats_dict},
+        upsert=True
+    )
+    
+    return stats_dict
+
+@api_router.get("/history/{user_id}")
+async def get_hand_history(user_id: str, limit: int = 20):
+    history = await db.hand_history.find(
+        {"user_id": user_id},
+        {"_id": 0}
+    ).sort("created_at", -1).limit(limit).to_list(limit)
+    
+    return {"history": history}
+
+@api_router.post("/history/save")
+async def save_hand_history(history: HandHistory):
+    history_dict = history.model_dump()
+    history_dict['created_at'] = history_dict['created_at'].isoformat()
+    await db.hand_history.insert_one(history_dict)
+    return {"success": True}
 
 # Include the router in the main app
 app.include_router(api_router)
