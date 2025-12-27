@@ -66,7 +66,13 @@ function GameProvider({ children }) {
         show_coaching: settings.showCoaching,
         ai_difficulty: settings.aiDifficulty,
       });
-      setGameId(res.data.game_id);
+      const newGameId = res.data.game_id;
+      setGameId(newGameId);
+      
+      // Auto-fetch game state and start first hand
+      const gameRes = await api.getGame(newGameId);
+      setGame(gameRes.data.game);
+      setProbabilities(gameRes.data.probabilities);
       toast.success("Game created! Click 'Deal' to start.");
     } catch (e) {
       console.error(e);
