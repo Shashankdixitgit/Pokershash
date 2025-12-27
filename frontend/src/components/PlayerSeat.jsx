@@ -137,7 +137,7 @@ export default function PlayerSeat({ player, isCurrentTurn, isDealer, showAction
         
         {/* Name plate */}
         <div className={cn(
-          "relative rounded-lg overflow-hidden shadow-lg",
+          "relative rounded-lg overflow-hidden shadow-lg group",
           isCurrentTurn && "ring-2 ring-yellow-400 ring-offset-2 ring-offset-transparent"
         )}>
           {/* Chips amount - red bar */}
@@ -153,6 +153,17 @@ export default function PlayerSeat({ player, isCurrentTurn, isDealer, showAction
           )}>
             {player.name}
           </div>
+          
+          {/* Personality tooltip on hover for AI */}
+          {!player.is_human && player.personality && (
+            <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-black/90 text-white text-[10px] rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-20">
+              {player.personality === "tight-aggressive" && "TAG - Strong hands only"}
+              {player.personality === "loose-aggressive" && "LAG - Bluffs often"}
+              {player.personality === "tight-passive" && "Rock - Rarely bets"}
+              {player.personality === "loose-passive" && "Calls everything"}
+              {player.personality === "balanced" && "Balanced player"}
+            </div>
+          )}
           
           {/* Dealer button */}
           {isDealer && (
