@@ -3,11 +3,50 @@ import PlayingCard from "./PlayingCard";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
+// Hand strength rankings
+const HAND_RANKINGS = {
+  "Royal Flush": 10,
+  "Straight Flush": 9,
+  "Four of a Kind": 8,
+  "Full House": 7,
+  "Flush": 6,
+  "Straight": 5,
+  "Three of a Kind": 4,
+  "Two Pair": 3,
+  "One Pair": 2,
+  "High Card": 1,
+};
+
+// Get best possible hand from probabilities
+const getBestHand = (probabilities) => {
+  if (!probabilities || probabilities.length === 0) return null;
+  
+  // Find the highest probability hand that's > 30%
+  const strongHands = probabilities
+    .filter(p => p.probability > 30)
+    .sort((a, b) => HAND_RANKINGS[b.hand_name] - HAND_RANKINGS[a.hand_name]);
+  
+  if (strongHands.length > 0) {
+    return { name: strongHands[0].hand_name, prob: strongHands[0].probability };
+  }
+  
+  // Otherwise return the most likely hand
+  const mostLikely = probabilities.reduce((max, p) => 
+    p.probability > max.probability ? p : max, probabilities[0]);
+  
+  if (mostLikely.probability > 0) {
+    return { name: mostLikely.hand_name, prob: mostLikely.probability };
+  }
+  
+  return null;
+};
+
 export default function PlayerSeat({ player, isCurrentTurn, isDealer, showAction }) {
-  const { game } = useGame();
+  const { game, probabilities } = useGame();
   
   const isWinner = game?.winner_id === player.id;
   const showCards = player.is_human || game?.phase === "showdown";
+  const bestHand = player.is_human ? getBestHand(probabilities) : null;
 
   // Get action text for speech bubble
   const getActionText = () => {
@@ -19,6 +58,15 @@ export default function PlayerSeat({ player, isCurrentTurn, isDealer, showAction
   };
 
   const actionText = getActionText();
+
+  // Get hand strength color
+  const getStrengthColor = (handName) => {
+    const rank = HAND_RANKINGS[handName] || 0;
+    if (rank >= 7) return 'bg-yellow-500 text-black'; // Full House+
+    if (rank >= 5) return 'bg-green-500 text-white'; // Straight/Flush
+    if (rank >= 3) return 'bg-blue-500 text-white'; // Two Pair/Three of Kind
+    return 'bg-gray-600 text-white'; // One Pair/High Card
+  };
 
   // Realistic poker chip
   const PokerChip = ({ color, size = 20 }) => (
@@ -45,15 +93,12 @@ export default function PlayerSeat({ player, isCurrentTurn, isDealer, showAction
 
   return (
     <div className={cn("flex flex-col items-center", !player.is_active && "opacity-60")} data-testid={`player-seat-${player.name}`}>
-      {/* Cards */}
+      {/* Cards with flip animation */}
       {player.cards && player.cards.length > 0 && player.is_active && (
-        <div className="flex mb-2" data-testid={`player-cards-${player.name}`}>
+        <div className="relative flex mb-2" data-testid={`player-cards-${player.name}`}>
           {player.cards.map((card, i) => (
             <motion.div
               key={i}
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ delay: i * 0.1 }}
               style={{ 
                 marginLeft: i > 0 ? -20 : 0,
                 transform: `rotate(${i === 0 ? -6 : 6}deg)`,
@@ -64,14 +109,30 @@ export default function PlayerSeat({ player, isCurrentTurn, isDealer, showAction
                 card={showCards ? card : null}
                 faceDown={!showCards}
                 size={player.is_human ? "lg" : "sm"}
+                delay={i * 0.15}
               />
             </motion.div>
           ))}
+          
+          {/* Hand strength indicator for human player */}
+          {player.is_human && bestHand && game?.phase !== 'waiting' && (
+            <motion.div
+              initial={{ opacity: 0, y: 10, scale: 0.8 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ delay: 0.5 }}
+              className={cn(
+                "absolute -bottom-6 left-1/2 transform -translate-x-1/2 px-2 py-0.5 rounded text-[10px] font-bold whitespace-nowrap shadow-lg",
+                getStrengthColor(bestHand.name)
+              )}
+            >
+              {bestHand.name} ({bestHand.prob}%)
+            </motion.div>
+          )}
         </div>
       )}
 
       {/* Chip stack + Name plate container */}
-      <div className="flex items-end gap-1">
+      <div className={cn("flex items-end gap-1", player.is_human && bestHand && "mt-4")}>
         <MiniChipStack />
         
         {/* Name plate */}

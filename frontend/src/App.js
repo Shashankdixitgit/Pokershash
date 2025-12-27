@@ -1,4 +1,4 @@
-import { useState, useEffect, createContext, useContext, useCallback, useRef } from "react";
+import { useState, useEffect, createContext, useContext, useCallback } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import axios from "axios";
@@ -45,6 +45,9 @@ export const api = {
   getHistory: (userId) => axios.get(`${API}/history/${userId}`),
   updateStats: (userId, won, potSize, handStrength) =>
     axios.post(`${API}/stats/${userId}/update?won=${won}&pot_size=${potSize}${handStrength ? `&hand_strength=${handStrength}` : ''}`),
+  // Tournament APIs
+  createTournament: (settings) => axios.post(`${API}/tournament/create`, settings),
+  getTournament: (tournamentId) => axios.get(`${API}/tournament/${tournamentId}`),
 };
 
 function GameProvider({ children }) {
@@ -61,6 +64,7 @@ function GameProvider({ children }) {
     showCoaching: true,
     aiDifficulty: "adaptive",
     soundEnabled: true,
+    gameMode: "cash", // "cash" or "tournament"
   });
   const [coaching, setCoaching] = useState(null);
   const [userId] = useState(() => localStorage.getItem('poker_user_id') || (() => {
@@ -70,6 +74,7 @@ function GameProvider({ children }) {
   })());
   const [stats, setStats] = useState(null);
   const [history, setHistory] = useState([]);
+  const [tournamentInfo, setTournamentInfo] = useState(null);
 
   const playSoundIfEnabled = useCallback((type, volume = 0.3) => {
     if (settings.soundEnabled) {
@@ -79,6 +84,7 @@ function GameProvider({ children }) {
 
   const createNewGame = useCallback(async () => {
     setLoading(true);
+    setTournamentInfo(null);
     try {
       const res = await api.createGame({
         table_size: settings.tableSize,
@@ -104,6 +110,48 @@ function GameProvider({ children }) {
     setLoading(false);
   }, [settings]);
 
+  // Create tournament (Sit & Go)
+  const createTournament = useCallback(async () => {
+    setLoading(true);
+    try {
+      // For tournament, use tournament settings
+      const tournamentSettings = {
+        table_size: settings.tableSize,
+        starting_chips: settings.startingChips,
+        small_blind: settings.smallBlind,
+        big_blind: settings.bigBlind,
+        show_probabilities: settings.showProbabilities,
+        show_coaching: settings.showCoaching,
+        ai_difficulty: settings.aiDifficulty,
+      };
+
+      const res = await api.createGame(tournamentSettings);
+      const newGameId = res.data.game_id;
+      setGameId(newGameId);
+      
+      // Set tournament info
+      setTournamentInfo({
+        type: "Sit & Go",
+        players: settings.tableSize,
+        startingChips: settings.startingChips,
+        blindLevel: 1,
+        blindsIncrease: 10, // hands until blinds increase
+        handsPlayed: 0,
+        playersRemaining: settings.tableSize,
+        prizePool: settings.tableSize * 100, // Buy-in simulation
+      });
+      
+      const gameRes = await api.getGame(newGameId);
+      setGame(gameRes.data.game);
+      setProbabilities(gameRes.data.probabilities);
+      toast.success("Tournament started! Good luck!");
+    } catch (e) {
+      console.error(e);
+      toast.error("Failed to create tournament");
+    }
+    setLoading(false);
+  }, [settings]);
+
   const startHand = useCallback(async () => {
     if (!gameId) return;
     setLoading(true);
@@ -113,13 +161,33 @@ function GameProvider({ children }) {
       setGame(res.data.game);
       setProbabilities(res.data.probabilities);
       playSoundIfEnabled('deal');
+      
+      // Update tournament info
+      if (tournamentInfo) {
+        const newHandsPlayed = tournamentInfo.handsPlayed + 1;
+        const newBlindLevel = Math.floor(newHandsPlayed / tournamentInfo.blindsIncrease) + 1;
+        const playersRemaining = res.data.game.players.filter(p => p.chips > 0).length;
+        
+        setTournamentInfo(prev => ({
+          ...prev,
+          handsPlayed: newHandsPlayed,
+          blindLevel: newBlindLevel,
+          playersRemaining,
+        }));
+        
+        // Check for blind increase
+        if (newBlindLevel > tournamentInfo.blindLevel) {
+          toast.info(`Blinds increased! Level ${newBlindLevel}`);
+        }
+      }
+      
       toast.success("Cards dealt!");
     } catch (e) {
       console.error(e);
       toast.error(e.response?.data?.detail || "Failed to start hand");
     }
     setLoading(false);
-  }, [gameId, playSoundIfEnabled]);
+  }, [gameId, playSoundIfEnabled, tournamentInfo]);
 
   const performAction = useCallback(async (action, amount = 0) => {
     if (!gameId) return;
@@ -142,6 +210,21 @@ function GameProvider({ children }) {
         await api.updateStats(userId, won, res.data.game.pot, res.data.game.winner_hand);
         loadStats();
         
+        // Check tournament end conditions
+        if (tournamentInfo) {
+          const playersWithChips = res.data.game.players.filter(p => p.chips > 0);
+          if (playersWithChips.length === 1) {
+            if (playersWithChips[0].is_human) {
+              toast.success("🏆 You won the tournament!", { duration: 5000 });
+            } else {
+              toast.error("Tournament over - Better luck next time!", { duration: 5000 });
+            }
+          } else if (!humanPlayer || humanPlayer.chips <= 0) {
+            const place = res.data.game.players.filter(p => p.chips > 0).length + 1;
+            toast.info(`You finished in ${place}${place === 2 ? 'nd' : place === 3 ? 'rd' : 'th'} place!`, { duration: 5000 });
+          }
+        }
+        
         // Get coaching insight
         if (settings.showCoaching) {
           try {
@@ -159,7 +242,7 @@ function GameProvider({ children }) {
       toast.error(e.response?.data?.detail || "Action failed");
     }
     setLoading(false);
-  }, [gameId, settings.showCoaching, userId, playSoundIfEnabled]);
+  }, [gameId, settings.showCoaching, userId, playSoundIfEnabled, tournamentInfo]);
 
   const loadStats = useCallback(async () => {
     try {
@@ -196,11 +279,13 @@ function GameProvider({ children }) {
     stats,
     history,
     createNewGame,
+    createTournament,
     startHand,
     performAction,
     loadStats,
     loadHistory,
     playSoundIfEnabled,
+    tournamentInfo,
   };
 
   return (

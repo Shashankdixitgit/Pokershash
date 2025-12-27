@@ -8,7 +8,7 @@ const SUIT_SYMBOLS = {
   spades: "♠",
 };
 
-export default function PlayingCard({ card, size = "md", faceDown = false, className }) {
+export default function PlayingCard({ card, size = "md", faceDown = false, className, delay = 0 }) {
   const sizes = {
     sm: { w: 44, h: 62 },
     md: { w: 56, h: 78 },
@@ -16,9 +16,24 @@ export default function PlayingCard({ card, size = "md", faceDown = false, class
   };
   const s = sizes[size];
 
+  // Card flip animation variants
+  const cardVariants = {
+    faceDown: {
+      rotateY: 180,
+      transition: { duration: 0.4, delay }
+    },
+    faceUp: {
+      rotateY: 0,
+      transition: { duration: 0.4, delay }
+    }
+  };
+
   if (faceDown) {
     return (
-      <div
+      <motion.div
+        initial={{ rotateY: 0, scale: 0.5, opacity: 0 }}
+        animate={{ rotateY: 0, scale: 1, opacity: 1 }}
+        transition={{ duration: 0.3, delay }}
         className={cn("rounded-lg shadow-lg", className)}
         style={{ 
           width: s.w, 
@@ -26,6 +41,7 @@ export default function PlayingCard({ card, size = "md", faceDown = false, class
           background: 'linear-gradient(145deg, #2563eb 0%, #1d4ed8 100%)',
           border: '3px solid #fff',
           boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
+          transformStyle: 'preserve-3d',
         }}
         data-testid="card-face-down"
       >
@@ -45,7 +61,7 @@ export default function PlayingCard({ card, size = "md", faceDown = false, class
             }}
           />
         </div>
-      </div>
+      </motion.div>
     );
   }
 
@@ -57,9 +73,15 @@ export default function PlayingCard({ card, size = "md", faceDown = false, class
 
   return (
     <motion.div
-      initial={{ rotateY: 180, opacity: 0 }}
-      animate={{ rotateY: 0, opacity: 1 }}
-      transition={{ duration: 0.3 }}
+      initial={{ rotateY: 180, scale: 0.5, opacity: 0 }}
+      animate={{ rotateY: 0, scale: 1, opacity: 1 }}
+      transition={{ 
+        duration: 0.5, 
+        delay,
+        type: "spring",
+        stiffness: 200,
+        damping: 20
+      }}
       className={cn("rounded-lg shadow-lg relative overflow-hidden", className)}
       style={{ 
         width: s.w, 
@@ -67,6 +89,7 @@ export default function PlayingCard({ card, size = "md", faceDown = false, class
         background: '#ffffff',
         border: '1px solid #e5e5e5',
         boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+        transformStyle: 'preserve-3d',
       }}
       data-testid={`card-${card.rank}-${card.suit}`}
     >
