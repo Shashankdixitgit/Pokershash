@@ -20,7 +20,7 @@ export default function PokerGame() {
 
   const humanPlayer = game?.players?.find(p => p.is_human);
   const isHandOver = game?.phase === "showdown" || game?.phase === "finished";
-  const canDeal = !game || isHandOver;
+  const canDeal = !game || isHandOver || game?.phase === "waiting";
 
   return (
     <div className="h-screen w-full overflow-hidden flex flex-col md:flex-row" data-testid="poker-game">
