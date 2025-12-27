@@ -325,9 +325,13 @@ function GameProvider({ children }) {
   }, [gameId, processAITurnsStepByStep, handleHandEnd]);
 
   useEffect(() => {
-    loadStats();
-    loadHistory();
-  }, [loadStats, loadHistory]);
+    // Load initial data
+    const loadInitialData = async () => {
+      await loadStats();
+      await loadHistory();
+    };
+    loadInitialData();
+  }, []);
 
   const value = {
     gameId,
