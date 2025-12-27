@@ -242,42 +242,14 @@ function GameProvider({ children }) {
       
       // Check if hand is over
       if (res.data.game.phase === "showdown" || res.data.game.phase === "finished") {
-        const humanPlayer = res.data.game.players.find(p => p.is_human);
-        const won = res.data.game.winner_id === humanPlayer?.id;
+        await handleHandEnd(res.data.game);
+      } else {
+        // Process AI turns step by step after player action
+        const finalState = await processAITurnsStepByStep(gameId);
         
-        if (won) {
-          playSoundIfEnabled('win', 0.4);
-        }
-        
-        // Update stats
-        await api.updateStats(userId, won, res.data.game.pot, res.data.game.winner_hand);
-        loadStats();
-        
-        // Check tournament end conditions
-        if (tournamentInfo) {
-          const playersWithChips = res.data.game.players.filter(p => p.chips > 0);
-          if (playersWithChips.length === 1) {
-            if (playersWithChips[0].is_human) {
-              toast.success("🏆 You won the tournament!", { duration: 5000 });
-            } else {
-              toast.error("Tournament over - Better luck next time!", { duration: 5000 });
-            }
-          } else if (!humanPlayer || humanPlayer.chips <= 0) {
-            const place = res.data.game.players.filter(p => p.chips > 0).length + 1;
-            toast.info(`You finished in ${place}${place === 2 ? 'nd' : place === 3 ? 'rd' : 'th'} place!`, { duration: 5000 });
-          }
-        }
-        
-        // Get coaching insight
-        if (settings.showCoaching) {
-          try {
-            const coachRes = await api.getCoaching(gameId);
-            if (coachRes.data.insight) {
-              setCoaching(coachRes.data.insight);
-            }
-          } catch (e) {
-            console.log("Coaching not available");
-          }
+        // Check if hand ended after AI turns
+        if (finalState && (finalState.game.phase === "showdown" || finalState.game.phase === "finished")) {
+          await handleHandEnd(finalState.game);
         }
       }
     } catch (e) {
@@ -285,7 +257,48 @@ function GameProvider({ children }) {
       toast.error(e.response?.data?.detail || "Action failed");
     }
     setLoading(false);
-  }, [gameId, settings.showCoaching, userId, playSoundIfEnabled, tournamentInfo]);
+  }, [gameId, processAITurnsStepByStep]);
+
+  // Handle end of hand (showdown or finished)
+  const handleHandEnd = useCallback(async (gameState) => {
+    const humanPlayer = gameState.players.find(p => p.is_human);
+    const won = gameState.winner_id === humanPlayer?.id;
+    
+    if (won) {
+      playSoundIfEnabled('win', 0.4);
+    }
+    
+    // Update stats
+    await api.updateStats(userId, won, gameState.pot, gameState.winner_hand);
+    loadStats();
+    
+    // Check tournament end conditions
+    if (tournamentInfo) {
+      const playersWithChips = gameState.players.filter(p => p.chips > 0);
+      if (playersWithChips.length === 1) {
+        if (playersWithChips[0].is_human) {
+          toast.success("🏆 You won the tournament!", { duration: 5000 });
+        } else {
+          toast.error("Tournament over - Better luck next time!", { duration: 5000 });
+        }
+      } else if (!humanPlayer || humanPlayer.chips <= 0) {
+        const place = gameState.players.filter(p => p.chips > 0).length + 1;
+        toast.info(`You finished in ${place}${place === 2 ? 'nd' : place === 3 ? 'rd' : 'th'} place!`, { duration: 5000 });
+      }
+    }
+    
+    // Get coaching insight
+    if (settings.showCoaching) {
+      try {
+        const coachRes = await api.getCoaching(gameId);
+        if (coachRes.data.insight) {
+          setCoaching(coachRes.data.insight);
+        }
+      } catch (e) {
+        console.log("Coaching not available");
+      }
+    }
+  }, [gameId, settings.showCoaching, userId, playSoundIfEnabled, tournamentInfo, loadStats]);
 
   const loadStats = useCallback(async () => {
     try {
