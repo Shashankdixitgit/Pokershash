@@ -182,13 +182,55 @@ function GameProvider({ children }) {
         }
       }
       
-      // Cards dealt silently - no toast
+      // Process AI turns step by step
+      await processAITurnsStepByStep(gameId);
+      
     } catch (e) {
       console.error(e);
       toast.error(e.response?.data?.detail || "Failed to start hand");
     }
     setLoading(false);
   }, [gameId, playSoundIfEnabled, tournamentInfo]);
+
+  // Process AI turns one at a time with delay
+  const processAITurnsStepByStep = useCallback(async (gId) => {
+    const processNextStep = async () => {
+      try {
+        const res = await api.aiStep(gId);
+        setGame(res.data.game);
+        if (res.data.probabilities) {
+          setProbabilities(res.data.probabilities);
+        }
+        
+        // If action was taken, wait and process next
+        if (res.data.action_taken && !res.data.is_human_turn) {
+          // Play sound for AI action
+          if (res.data.action_taken.action === 'fold') {
+            playSoundIfEnabled('fold', 0.2);
+          } else if (res.data.action_taken.action === 'raise') {
+            playSoundIfEnabled('chip', 0.3);
+          } else if (res.data.action_taken.action === 'call') {
+            playSoundIfEnabled('chip', 0.2);
+          }
+          
+          // Wait before next AI action (creates turn-by-turn effect)
+          await new Promise(resolve => setTimeout(resolve, 800));
+          
+          // Process next step if not human's turn and game not over
+          if (!res.data.is_human_turn && res.data.game.phase !== 'showdown' && res.data.game.phase !== 'finished') {
+            await processNextStep();
+          }
+        }
+        
+        return res.data;
+      } catch (e) {
+        console.error("AI step error:", e);
+        return null;
+      }
+    };
+    
+    await processNextStep();
+  }, [playSoundIfEnabled]);
 
   const performAction = useCallback(async (action, amount = 0) => {
     if (!gameId) return;
