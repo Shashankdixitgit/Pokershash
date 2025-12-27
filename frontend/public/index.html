@@ -19,24 +19,9 @@
         Learn how to configure a non-root public URL by running `npm run build`.
         -->
         <title>PokerTheory - Learn Poker</title>
-        <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
         <style>
-            #emergent-badge { display: none !important; visibility: hidden !important; width: 0 !important; height: 0 !important; overflow: hidden !important; position: absolute !important; left: -9999px !important; }
+            #emergent-badge, a[href*="emergent"] { display: none !important; }
         </style>
-        <script>
-            (function() {
-                function hideBadge() {
-                    var el = document.getElementById('emergent-badge');
-                    if (el) { el.style.cssText = 'display:none!important;visibility:hidden!important;width:0!important;height:0!important;'; }
-                }
-                setInterval(hideBadge, 50);
-                var observer = new MutationObserver(hideBadge);
-                document.addEventListener('DOMContentLoaded', function() {
-                    hideBadge();
-                    observer.observe(document.body, { childList: true, subtree: true });
-                });
-            })();
-        </script>
         <!--
         These two scripts have been added for the Visual Edits, please do not edit or remove them
         -->
