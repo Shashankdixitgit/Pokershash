@@ -8,8 +8,147 @@ import HandHistoryModal from "./HandHistoryModal";
 import StatsPanel from "./StatsPanel";
 import CoachingCard from "./CoachingCard";
 import { Button } from "@/components/ui/button";
-import { Settings, History, BarChart3, ChevronLeft, ChevronRight, Play, Volume2, VolumeX, Home, Trophy } from "lucide-react";
+import { Settings, History, BarChart3, ChevronLeft, ChevronRight, Play, Volume2, VolumeX, Home, Trophy, Spade, Zap, Users, TrendingUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+
+// Clean Home/Welcome Page Component
+function WelcomePage({ createNewGame, createTournament, loading, setShowSettings }) {
+  return (
+    <div className="min-h-screen w-full flex flex-col" style={{ background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)' }}>
+      {/* Header */}
+      <header className="w-full px-8 py-6 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center">
+            <Spade className="h-5 w-5 text-white" />
+          </div>
+          <span className="text-2xl font-bold text-white tracking-tight">PokerShash</span>
+        </div>
+        <button
+          onClick={() => setShowSettings(true)}
+          className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all"
+        >
+          <Settings className="h-5 w-5 text-white/70" />
+        </button>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 flex items-center justify-center px-8">
+        <div className="max-w-4xl w-full">
+          <motion.div
+            initial={{ opacity: 0, y: 30 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6 }}
+            className="text-center mb-12"
+          >
+            <h1 className="text-5xl md:text-6xl font-bold text-white mb-4 tracking-tight">
+              Master Poker
+              <span className="block text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">
+                One Hand at a Time
+              </span>
+            </h1>
+            <p className="text-lg text-slate-400 max-w-lg mx-auto">
+              Learn Texas Hold'em with real-time probabilities and AI opponents. Perfect for beginners and pros alike.
+            </p>
+          </motion.div>
+
+          {/* Game Mode Cards */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.2 }}
+            className="grid md:grid-cols-2 gap-6 mb-12"
+          >
+            {/* Cash Game Card */}
+            <button
+              onClick={createNewGame}
+              disabled={loading}
+              className="group relative p-8 rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-emerald-500/50 transition-all text-left"
+              data-testid="create-game-btn"
+            >
+              <div className="flex items-start justify-between mb-6">
+                <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center">
+                  <Play className="h-7 w-7 text-white" />
+                </div>
+                <span className="px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                  Beginner Friendly
+                </span>
+              </div>
+              <h3 className="text-2xl font-bold text-white mb-2">Cash Game</h3>
+              <p className="text-slate-400 text-sm mb-4">
+                Practice with unlimited rebuys. No pressure, just learning.
+              </p>
+              <div className="flex items-center gap-4 text-xs text-slate-500">
+                <span className="flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5" /> Instant rebuy
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <TrendingUp className="h-3.5 w-3.5" /> Track stats
+                </span>
+              </div>
+              <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-emerald-500/0 via-emerald-500/5 to-emerald-500/0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+            </button>
+
+            {/* Tournament Card */}
+            <button
+              onClick={createTournament}
+              disabled={loading}
+              className="group relative p-8 rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-amber-500/50 transition-all text-left"
+              data-testid="create-tournament-btn"
+            >
+              <div className="flex items-start justify-between mb-6">
+                <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center">
+                  <Trophy className="h-7 w-7 text-white" />
+                </div>
+                <span className="px-3 py-1 rounded-full text-xs font-medium bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                  Competitive
+                </span>
+              </div>
+              <h3 className="text-2xl font-bold text-white mb-2">Sit & Go</h3>
+              <p className="text-slate-400 text-sm mb-4">
+                Tournament mode. Last player standing wins the prize pool.
+              </p>
+              <div className="flex items-center gap-4 text-xs text-slate-500">
+                <span className="flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" /> 6 players
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Trophy className="h-3.5 w-3.5" /> Prize pool
+                </span>
+              </div>
+              <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-amber-500/0 via-amber-500/5 to-amber-500/0 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none" />
+            </button>
+          </motion.div>
+
+          {/* Features */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.6, delay: 0.4 }}
+            className="flex flex-wrap items-center justify-center gap-6 text-sm text-slate-500"
+          >
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-emerald-500" />
+              <span>Real-time probabilities</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-cyan-500" />
+              <span>Smart AI opponents</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-amber-500" />
+              <span>Hand analysis</span>
+            </div>
+          </motion.div>
+        </div>
+      </main>
+
+      {/* Footer */}
+      <footer className="px-8 py-6 text-center text-slate-600 text-sm">
+        Learn poker the smart way
+      </footer>
+    </div>
+  );
+}
 
 export default function PokerGame() {
   const { game, createNewGame, createTournament, startHand, loading, settings, coaching, tournamentInfo } = useGame();
@@ -27,6 +166,21 @@ export default function PokerGame() {
   // Check if human is eliminated in tournament
   const isEliminated = tournamentInfo && humanPlayer && humanPlayer.chips <= 0;
 
+  // Show welcome page if no game
+  if (!game) {
+    return (
+      <>
+        <WelcomePage 
+          createNewGame={createNewGame} 
+          createTournament={createTournament} 
+          loading={loading}
+          setShowSettings={setShowSettings}
+        />
+        <SettingsModal open={showSettings} onOpenChange={setShowSettings} />
+      </>
+    );
+  }
+
   return (
     <div className="h-screen w-full overflow-hidden flex" data-testid="poker-game" style={{ background: '#1a5c3a' }}>
       {/* Main Game Area */}
@@ -35,9 +189,10 @@ export default function PokerGame() {
         <div className="flex items-center justify-between px-4 py-3">
           <button 
             onClick={() => window.location.reload()}
-            className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 transition-colors"
           >
-            <Home className="h-5 w-5 text-white" />
+            <Spade className="h-4 w-4 text-white" />
+            <span className="text-white font-semibold text-sm">PokerShash</span>
           </button>
           
           {/* Tournament Info Banner */}
@@ -69,28 +224,28 @@ export default function PokerGame() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowStats(true)}
-              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+              className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
               data-testid="stats-btn"
             >
               <BarChart3 className="h-5 w-5 text-white" />
             </button>
             <button
               onClick={() => setShowHistory(true)}
-              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+              className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
               data-testid="history-btn"
             >
               <History className="h-5 w-5 text-white" />
             </button>
             <button
               onClick={() => setShowSettings(true)}
-              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+              className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
               data-testid="settings-btn"
             >
               <Settings className="h-5 w-5 text-white" />
             </button>
             <button 
               onClick={() => setSoundOn(!soundOn)}
-              className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
+              className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors"
             >
               {soundOn ? <Volume2 className="h-5 w-5 text-white" /> : <VolumeX className="h-5 w-5 text-white" />}
             </button>
@@ -99,46 +254,7 @@ export default function PokerGame() {
 
         {/* Game Table Area - Centered */}
         <div className="flex-1 flex items-center justify-center px-4">
-          {!game ? (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-center space-y-8"
-            >
-              <h2 className="text-4xl font-bold text-white drop-shadow-lg">Texas Hold'em</h2>
-              <p className="text-white/80 max-w-md text-lg">Learn poker with real-time probabilities</p>
-              
-              {/* Game Mode Selection */}
-              <div className="flex flex-col gap-4 items-center">
-                <button
-                  onClick={createNewGame}
-                  disabled={loading}
-                  className="w-64 px-8 py-4 bg-yellow-500 hover:bg-yellow-400 text-black font-bold text-xl rounded-full shadow-lg transform hover:scale-105 transition-all flex items-center justify-center gap-2"
-                  data-testid="create-game-btn"
-                >
-                  <Play className="h-6 w-6" />
-                  {loading ? "Creating..." : "Cash Game"}
-                </button>
-                
-                <button
-                  onClick={createTournament}
-                  disabled={loading}
-                  className="w-64 px-8 py-4 bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-500 hover:to-blue-500 text-white font-bold text-xl rounded-full shadow-lg transform hover:scale-105 transition-all flex items-center justify-center gap-2"
-                  data-testid="create-tournament-btn"
-                >
-                  <Trophy className="h-6 w-6" />
-                  {loading ? "Creating..." : "Sit & Go"}
-                </button>
-              </div>
-              
-              <p className="text-white/60 text-sm max-w-sm">
-                Cash Game: Practice with unlimited rebuys<br/>
-                Sit & Go: Tournament mode - last player wins!
-              </p>
-            </motion.div>
-          ) : (
-            <PokerTable />
-          )}
+          <PokerTable />
         </div>
 
         {/* Action Bar */}
