@@ -886,6 +886,93 @@ async def process_ai_turns(game: GameState) -> GameState:
     
     return game
 
+# New endpoint for step-by-step AI action (single action at a time)
+@api_router.post("/game/{game_id}/ai-step")
+async def process_single_ai_step(game_id: str):
+    """Process a single AI player's action and return immediately"""
+    game_doc = await db.games.find_one({"id": game_id}, {"_id": 0})
+    if not game_doc:
+        raise HTTPException(status_code=404, detail="Game not found")
+    
+    game = GameState(**game_doc)
+    
+    # Check if game is in a valid phase
+    if game.phase in [GamePhase.FINISHED, GamePhase.SHOWDOWN, GamePhase.WAITING]:
+        return {
+            "game": game.model_dump(),
+            "action_taken": None,
+            "is_human_turn": False,
+            "phase_changed": False
+        }
+    
+    current_player = game.players[game.current_player_index]
+    
+    # If it's human's turn, don't process
+    if current_player.is_human:
+        human_player = next((p for p in game.players if p.is_human), None)
+        probabilities = calculate_hand_probabilities(human_player.cards if human_player else [], game.community_cards)
+        return {
+            "game": game.model_dump(),
+            "probabilities": [p.model_dump() for p in probabilities],
+            "action_taken": None,
+            "is_human_turn": True,
+            "phase_changed": False
+        }
+    
+    # Skip inactive or all-in players
+    if not current_player.is_active or current_player.is_all_in:
+        game.current_player_index = (game.current_player_index + 1) % len(game.players)
+        game = advance_game(game)
+        
+        # Update database
+        game_dict = game.model_dump()
+        game_dict['created_at'] = game_dict['created_at'].isoformat()
+        await db.games.update_one({"id": game_id}, {"$set": game_dict})
+        
+        human_player = next((p for p in game.players if p.is_human), None)
+        probabilities = calculate_hand_probabilities(human_player.cards if human_player else [], game.community_cards)
+        
+        return {
+            "game": game.model_dump(),
+            "probabilities": [p.model_dump() for p in probabilities],
+            "action_taken": None,
+            "is_human_turn": game.players[game.current_player_index].is_human if game.phase not in [GamePhase.FINISHED, GamePhase.SHOWDOWN] else False,
+            "phase_changed": False
+        }
+    
+    # Store previous phase to detect change
+    prev_phase = game.phase
+    
+    # Get AI decision and process action
+    action, amount = get_ai_action(current_player, game)
+    game = process_action(game, current_player, action, amount)
+    
+    # Update database
+    game_dict = game.model_dump()
+    game_dict['created_at'] = game_dict['created_at'].isoformat()
+    await db.games.update_one({"id": game_id}, {"$set": game_dict})
+    
+    # Calculate probabilities
+    human_player = next((p for p in game.players if p.is_human), None)
+    probabilities = calculate_hand_probabilities(human_player.cards if human_player else [], game.community_cards)
+    
+    # Check if it's now human's turn
+    is_human_turn = False
+    if game.phase not in [GamePhase.FINISHED, GamePhase.SHOWDOWN]:
+        is_human_turn = game.players[game.current_player_index].is_human
+    
+    return {
+        "game": game.model_dump(),
+        "probabilities": [p.model_dump() for p in probabilities],
+        "action_taken": {
+            "player_name": current_player.name,
+            "action": action.value,
+            "amount": amount
+        },
+        "is_human_turn": is_human_turn,
+        "phase_changed": game.phase != prev_phase
+    }
+
 @api_router.get("/game/{game_id}")
 async def get_game(game_id: str):
     game_doc = await db.games.find_one({"id": game_id}, {"_id": 0})
