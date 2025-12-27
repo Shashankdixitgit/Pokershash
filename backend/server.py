@@ -512,11 +512,11 @@ def get_ai_action(player: Player, game: GameState) -> tuple:
             return (PlayerAction.CALL, call_amount)
         return (PlayerAction.FOLD, 0)
     
-    # Weak hands - check tightness and bluff frequency
+    # Weak hands - check tightness, difficulty, and bluff frequency
     else:
-        # Tight players fold weak hands more
+        # Tight players fold weak hands more (affected by difficulty)
         if preflop_strength < min_strength_to_play and len(game.community_cards) == 0:
-            if call_amount > 0:
+            if call_amount > 0 and rand < fold_threshold:
                 return (PlayerAction.FOLD, 0)
         
         if tell_action == "call":  # Calling station calls with anything
@@ -524,16 +524,25 @@ def get_ai_action(player: Player, game: GameState) -> tuple:
                 return (PlayerAction.CALL, call_amount)
         
         if call_amount == 0:
-            # Bluff based on personality
+            # Bluff based on personality and difficulty
             if rand < bluff_freq * aggression_mod:
                 raise_amount = game.big_blind * random.randint(2, 3)
                 return (PlayerAction.RAISE, min(raise_amount, player.chips))
             return (PlayerAction.CHECK, 0)
-        elif call_amount <= game.big_blind * 2 and rand < (0.2 + (1 - tightness) * 0.3):
-            return (PlayerAction.CALL, call_amount)
+        # Difficulty affects fold decision on weak hands
+        elif call_amount <= game.big_blind * 2:
+            if rand > fold_threshold:  # Lower threshold = less folding
+                return (PlayerAction.CALL, call_amount)
+        elif call_amount <= game.big_blind * 4:
+            if rand > fold_threshold * 1.2:
+                return (PlayerAction.CALL, call_amount)
         elif rand < bluff_freq * 0.3:  # Rare bluff-call
             return (PlayerAction.CALL, call_amount)
-        return (PlayerAction.FOLD, 0)
+        
+        # Final fold decision based on difficulty
+        if rand < fold_threshold:
+            return (PlayerAction.FOLD, 0)
+        return (PlayerAction.CALL, min(call_amount, player.chips))
 
 # API Routes
 @api_router.get("/")
