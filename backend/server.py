@@ -64,6 +64,19 @@ class Player(BaseModel):
     has_acted: bool = False
     is_all_in: bool = False
     position: int = 0
+    # AI Personality traits
+    personality: str = "balanced"  # tight-passive, tight-aggressive, loose-passive, loose-aggressive, balanced
+    aggression: float = 0.5  # 0-1 scale
+    tightness: float = 0.5  # 0-1 scale (higher = plays fewer hands)
+    # AI Tells/Patterns for learning
+    tell_pattern: str = ""  # e.g., "bets_big_with_draws", "slowplays_monsters"
+    bluff_frequency: float = 0.2
+    # Stats for pattern recognition
+    hands_played: int = 0
+    times_raised: int = 0
+    times_called: int = 0
+    times_folded: int = 0
+    showdown_wins: int = 0
 
 class GameState(BaseModel):
     model_config = ConfigDict(extra="ignore")
