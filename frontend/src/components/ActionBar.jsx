@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
-import { XCircle, CheckCircle, TrendingUp } from "lucide-react";
 
 export default function ActionBar() {
   const { game, performAction, loading } = useGame();
@@ -19,11 +18,11 @@ export default function ActionBar() {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="absolute bottom-0 left-0 right-0 p-4 bg-card/95 backdrop-blur-md border-t border-border"
+        className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/80 to-transparent"
       >
-        <div className="flex justify-center items-center gap-2 text-muted-foreground">
-          <div className="animate-pulse w-2 h-2 rounded-full bg-primary" />
-          <span>Waiting for other players...</span>
+        <div className="flex justify-center items-center gap-2 text-white/80">
+          <div className="animate-pulse w-2 h-2 rounded-full bg-green-400" />
+          <span className="text-lg">Waiting for other players...</span>
         </div>
       </motion.div>
     );
@@ -65,9 +64,9 @@ export default function ActionBar() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 50 }}
       animate={{ opacity: 1, y: 0 }}
-      className="absolute bottom-0 left-0 right-0 p-4 bg-card/95 backdrop-blur-md border-t border-border"
+      className="fixed bottom-0 left-0 right-0 p-6 bg-gradient-to-t from-black/90 via-black/70 to-transparent"
       data-testid="action-bar"
     >
       {/* Raise Slider */}
@@ -75,11 +74,11 @@ export default function ActionBar() {
         <motion.div
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
-          className="mb-4 px-4"
+          className="max-w-md mx-auto mb-6 bg-black/60 rounded-xl p-4"
         >
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-muted-foreground">Raise Amount</span>
-            <span className="font-mono font-bold text-primary">${raiseAmount}</span>
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-white/70 text-sm">Raise Amount</span>
+            <span className="font-mono font-bold text-xl text-green-400">${raiseAmount}</span>
           </div>
           <Slider
             value={[raiseAmount]}
@@ -90,79 +89,75 @@ export default function ActionBar() {
             className="w-full"
             data-testid="raise-slider"
           />
-          <div className="flex justify-between mt-1 text-xs text-muted-foreground">
+          <div className="flex justify-between mt-2 text-xs text-white/50">
             <span>Min: ${minRaise}</span>
             <span>Max: ${maxRaise}</span>
           </div>
         </motion.div>
       )}
 
-      {/* Action Buttons */}
-      <div className="flex justify-center gap-3">
-        <Button
-          variant="ghost"
-          size="lg"
+      {/* Action Buttons - Clean pill style like reference */}
+      <div className="flex justify-center gap-4 max-w-lg mx-auto">
+        <button
           onClick={handleFold}
           disabled={loading}
           className={cn(
-            "action-btn min-w-[100px]",
-            "bg-destructive/20 text-destructive hover:bg-destructive hover:text-white"
+            "px-8 py-4 rounded-xl font-bold text-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg",
+            "bg-gray-800 text-white hover:bg-gray-700",
+            "border border-gray-600"
           )}
           data-testid="fold-btn"
         >
-          <XCircle className="h-5 w-5 mr-2" />
           Fold
-        </Button>
+        </button>
 
-        {canCheck && (
-          <Button
-            variant="secondary"
-            size="lg"
+        {canCheck ? (
+          <button
             onClick={handleCheck}
             disabled={loading}
-            className="action-btn min-w-[100px]"
+            className={cn(
+              "px-8 py-4 rounded-xl font-bold text-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg",
+              "bg-gray-800 text-white hover:bg-gray-700",
+              "border border-gray-600"
+            )}
             data-testid="check-btn"
           >
-            <CheckCircle className="h-5 w-5 mr-2" />
             Check
-          </Button>
-        )}
-
-        {canCall && (
-          <Button
-            variant="secondary"
-            size="lg"
+          </button>
+        ) : canCall ? (
+          <button
             onClick={handleCall}
             disabled={loading}
-            className="action-btn min-w-[120px]"
+            className={cn(
+              "px-8 py-4 rounded-xl font-bold text-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg",
+              "bg-gray-800 text-white hover:bg-gray-700",
+              "border border-gray-600"
+            )}
             data-testid="call-btn"
           >
-            <CheckCircle className="h-5 w-5 mr-2" />
             Call ${callAmount}
-          </Button>
-        )}
+          </button>
+        ) : null}
 
         {canRaise && (
-          <Button
-            variant="default"
-            size="lg"
+          <button
             onClick={handleRaise}
             disabled={loading}
             className={cn(
-              "action-btn min-w-[120px]",
-              "bg-primary hover:bg-primary/90 font-bold",
-              showRaiseSlider && "ring-2 ring-primary ring-offset-2 ring-offset-background"
+              "px-8 py-4 rounded-xl font-bold text-lg transition-all transform hover:scale-105 active:scale-95 shadow-lg",
+              "bg-gray-800 text-white hover:bg-gray-700",
+              "border border-gray-600",
+              showRaiseSlider && "bg-green-700 hover:bg-green-600 border-green-500"
             )}
             data-testid="raise-btn"
           >
-            <TrendingUp className="h-5 w-5 mr-2" />
             {showRaiseSlider ? `Raise $${raiseAmount}` : "Raise"}
-          </Button>
+          </button>
         )}
       </div>
 
-      {/* Current bet info */}
-      <div className="mt-3 text-center text-xs text-muted-foreground">
+      {/* Bet info */}
+      <div className="mt-4 text-center text-white/60 text-sm">
         {callAmount > 0 ? (
           <span>Current bet: ${game.current_bet} • To call: ${callAmount}</span>
         ) : (

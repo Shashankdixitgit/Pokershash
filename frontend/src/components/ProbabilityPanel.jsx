@@ -1,20 +1,20 @@
 import { useGame } from "@/App";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { Brain, TrendingUp } from "lucide-react";
+import { TrendingUp } from "lucide-react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
-const HAND_ICONS = {
-  "Royal Flush": "👑",
-  "Straight Flush": "🔥",
-  "Four of a Kind": "4️⃣",
-  "Full House": "🏠",
-  "Flush": "🎴",
-  "Straight": "➡️",
-  "Three of a Kind": "3️⃣",
-  "Two Pair": "✌️",
-  "One Pair": "☝️",
-  "High Card": "🃏",
+const HAND_INFO = {
+  "Royal Flush": { rank: 1, desc: "A, K, Q, J, 10 same suit" },
+  "Straight Flush": { rank: 2, desc: "5 consecutive same suit" },
+  "Four of a Kind": { rank: 3, desc: "4 cards same rank" },
+  "Full House": { rank: 4, desc: "3 of a kind + pair" },
+  "Flush": { rank: 5, desc: "5 cards same suit" },
+  "Straight": { rank: 6, desc: "5 consecutive cards" },
+  "Three of a Kind": { rank: 7, desc: "3 cards same rank" },
+  "Two Pair": { rank: 8, desc: "2 different pairs" },
+  "One Pair": { rank: 9, desc: "2 cards same rank" },
+  "High Card": { rank: 10, desc: "Highest card wins" },
 };
 
 export default function ProbabilityPanel() {
@@ -23,29 +23,26 @@ export default function ProbabilityPanel() {
   const getPhaseDescription = () => {
     if (!game) return "Start a game to see probabilities";
     switch (game.phase) {
-      case "preflop": return "Pre-Flop: 2 cards known";
-      case "flop": return "Flop: 5 cards known";
-      case "turn": return "Turn: 6 cards known";
-      case "river": return "River: 7 cards known";
-      case "showdown": return "Showdown: Final hands";
-      default: return "Waiting for cards";
+      case "preflop": return "Pre-Flop • 2 cards";
+      case "flop": return "Flop • 5 cards";
+      case "turn": return "Turn • 6 cards";
+      case "river": return "River • 7 cards";
+      case "showdown": return "Showdown";
+      default: return "Waiting for deal";
     }
   };
 
   const maxProbability = Math.max(...probabilities.map(p => p.probability), 1);
 
   return (
-    <div className="flex flex-col h-full" data-testid="probability-panel-content">
+    <div className="flex flex-col h-full bg-gray-900 text-white" data-testid="probability-panel-content">
       {/* Header */}
-      <div className="p-4 border-b border-border">
-        <div className="flex items-center gap-2 mb-1">
-          <Brain className="h-5 w-5 text-primary" />
-          <h2 className="font-bold font-[Manrope]">Hand Probabilities</h2>
-        </div>
-        <p className="text-xs text-muted-foreground">{getPhaseDescription()}</p>
+      <div className="p-4 border-b border-gray-700">
+        <h2 className="font-bold text-lg mb-1">Hand Probabilities</h2>
+        <p className="text-sm text-gray-400">{getPhaseDescription()}</p>
       </div>
 
-      {/* Probability Bars */}
+      {/* Probability List */}
       <ScrollArea className="flex-1 p-4">
         <div className="space-y-3">
           {probabilities.map((hand, index) => (
@@ -53,46 +50,46 @@ export default function ProbabilityPanel() {
               key={hand.hand_name}
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: index * 0.05 }}
+              transition={{ delay: index * 0.03 }}
               className={cn(
-                "relative",
-                hand.probability === 0 && "opacity-40"
+                "rounded-lg p-3 transition-all",
+                hand.probability > 0 ? "bg-gray-800" : "bg-gray-800/50 opacity-50"
               )}
               data-testid={`probability-${hand.hand_name.replace(/\s+/g, '-').toLowerCase()}`}
             >
               <div className="flex items-center justify-between mb-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm">{HAND_ICONS[hand.hand_name]}</span>
+                <div>
                   <span className={cn(
-                    "text-sm font-medium",
-                    hand.probability > 50 && "text-[hsl(43,96%,56%)]",
-                    hand.probability > 0 && hand.probability <= 50 && "text-foreground",
-                    hand.probability === 0 && "text-muted-foreground"
+                    "font-semibold",
+                    hand.probability > 40 && "text-yellow-400",
+                    hand.probability > 0 && hand.probability <= 40 && "text-white",
+                    hand.probability === 0 && "text-gray-500"
                   )}>
                     {hand.hand_name}
                   </span>
+                  <p className="text-xs text-gray-500">{HAND_INFO[hand.hand_name]?.desc}</p>
                 </div>
                 <span className={cn(
-                  "font-mono text-sm font-bold",
-                  hand.probability > 50 && "text-[hsl(43,96%,56%)]",
-                  hand.probability > 0 && hand.probability <= 50 && "text-accent",
-                  hand.probability === 0 && "text-muted-foreground"
+                  "font-mono text-lg font-bold",
+                  hand.probability > 40 && "text-yellow-400",
+                  hand.probability > 0 && hand.probability <= 40 && "text-green-400",
+                  hand.probability === 0 && "text-gray-600"
                 )}>
                   {hand.probability}%
                 </span>
               </div>
               
               {/* Progress bar */}
-              <div className="h-2 bg-secondary rounded-full overflow-hidden">
+              <div className="h-1.5 bg-gray-700 rounded-full overflow-hidden">
                 <motion.div
                   initial={{ width: 0 }}
-                  animate={{ width: `${(hand.probability / maxProbability) * 100}%` }}
+                  animate={{ width: `${(hand.probability / 100) * 100}%` }}
                   transition={{ duration: 0.5, ease: "easeOut" }}
                   className={cn(
-                    "h-full rounded-full probability-bar",
-                    hand.probability > 50 && "bg-[hsl(43,96%,56%)]",
-                    hand.probability > 0 && hand.probability <= 50 && "bg-primary",
-                    hand.probability === 0 && "bg-muted"
+                    "h-full rounded-full",
+                    hand.probability > 40 && "bg-yellow-500",
+                    hand.probability > 0 && hand.probability <= 40 && "bg-green-500",
+                    hand.probability === 0 && "bg-gray-600"
                   )}
                 />
               </div>
@@ -101,11 +98,11 @@ export default function ProbabilityPanel() {
         </div>
       </ScrollArea>
 
-      {/* Legend */}
-      <div className="p-4 border-t border-border">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+      {/* Footer */}
+      <div className="p-4 border-t border-gray-700">
+        <div className="flex items-center gap-2 text-xs text-gray-500">
           <TrendingUp className="h-4 w-4" />
-          <span>Probabilities update each street</span>
+          <span>Updates each betting round</span>
         </div>
       </div>
     </div>

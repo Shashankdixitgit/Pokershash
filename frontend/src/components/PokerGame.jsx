@@ -8,7 +8,7 @@ import HandHistoryModal from "./HandHistoryModal";
 import StatsPanel from "./StatsPanel";
 import CoachingCard from "./CoachingCard";
 import { Button } from "@/components/ui/button";
-import { Settings, History, BarChart3, ChevronLeft, ChevronRight, Play, Spade } from "lucide-react";
+import { Settings, History, BarChart3, ChevronLeft, ChevronRight, Play, Volume2, VolumeX, Home } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function PokerGame() {
@@ -17,63 +17,73 @@ export default function PokerGame() {
   const [showHistory, setShowHistory] = useState(false);
   const [showStats, setShowStats] = useState(false);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
 
   const humanPlayer = game?.players?.find(p => p.is_human);
   const isHandOver = game?.phase === "showdown" || game?.phase === "finished";
   const canDeal = !game || isHandOver || game?.phase === "waiting";
 
   return (
-    <div className="h-screen w-full overflow-hidden flex flex-col md:flex-row" data-testid="poker-game">
-      {/* Main Game Area */}
-      <div className="flex-1 flex flex-col relative">
-        {/* Header */}
-        <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-card/50 backdrop-blur-sm">
-          <div className="flex items-center gap-3">
-            <Spade className="h-6 w-6 text-primary" />
-            <h1 className="text-xl font-bold tracking-tight font-[Manrope]">
-              Poker<span className="text-primary">Theory</span>
-            </h1>
-          </div>
+    <div className="h-screen w-full overflow-hidden flex flex-col" data-testid="poker-game">
+      {/* Top Bar - Minimal */}
+      <header className="flex items-center justify-between px-4 py-2 bg-black/40">
+        <button className="p-2 rounded-lg bg-black/50 hover:bg-black/70 transition-colors">
+          <Home className="h-5 w-5 text-white" />
+        </button>
+        
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setShowStats(true)}
+            className="text-white hover:bg-white/10"
+            data-testid="stats-btn"
+          >
+            <BarChart3 className="h-5 w-5" />
+          </Button>
           
-          <div className="flex items-center gap-2">
-            {humanPlayer && (
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-secondary/50 border border-border">
-                <span className="text-xs text-muted-foreground">Chips</span>
-                <span className="font-mono font-bold text-accent">${humanPlayer.chips}</span>
-              </div>
-            )}
-            
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setShowStats(true)}
-              data-testid="stats-btn"
-            >
-              <BarChart3 className="h-5 w-5" />
-            </Button>
-            
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setShowHistory(true)}
-              data-testid="history-btn"
-            >
-              <History className="h-5 w-5" />
-            </Button>
-            
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setShowSettings(true)}
-              data-testid="settings-btn"
-            >
-              <Settings className="h-5 w-5" />
-            </Button>
-          </div>
-        </header>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setShowHistory(true)}
+            className="text-white hover:bg-white/10"
+            data-testid="history-btn"
+          >
+            <History className="h-5 w-5" />
+          </Button>
+          
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setShowSettings(true)}
+            className="text-white hover:bg-white/10"
+            data-testid="settings-btn"
+          >
+            <Settings className="h-5 w-5" />
+          </Button>
 
-        {/* Game Content */}
-        <div className="flex-1 relative flex items-center justify-center felt-texture">
+          <button 
+            onClick={() => setSoundOn(!soundOn)}
+            className="p-2 rounded-lg bg-black/50 hover:bg-black/70 transition-colors"
+          >
+            {soundOn ? (
+              <Volume2 className="h-5 w-5 text-white" />
+            ) : (
+              <VolumeX className="h-5 w-5 text-white" />
+            )}
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content - Full screen table */}
+      <div className="flex-1 flex">
+        {/* Game Area */}
+        <div 
+          className="flex-1 relative flex items-center justify-center overflow-hidden"
+          style={{
+            background: 'linear-gradient(180deg, #0d4025 0%, #0a3620 50%, #082b1a 100%)'
+          }}
+        >
           {!game ? (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -81,21 +91,22 @@ export default function PokerGame() {
               className="text-center space-y-6"
             >
               <div className="space-y-2">
-                <h2 className="text-3xl font-bold font-[Manrope]">Welcome to PokerTheory</h2>
-                <p className="text-muted-foreground max-w-md">
-                  Learn poker math and game theory in real-time. See probabilities, get AI coaching, and improve your game.
+                <h2 className="text-4xl font-bold text-white" style={{ textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
+                  Texas Hold'em
+                </h2>
+                <p className="text-white/70 max-w-md text-lg">
+                  Learn poker with real-time probabilities and AI coaching
                 </p>
               </div>
-              <Button
-                size="lg"
+              <button
                 onClick={createNewGame}
                 disabled={loading}
-                className="action-btn bg-primary hover:bg-primary/90"
+                className="px-8 py-4 bg-green-600 hover:bg-green-500 text-white font-bold text-xl rounded-xl shadow-lg transform hover:scale-105 transition-all"
                 data-testid="create-game-btn"
               >
-                <Play className="h-5 w-5 mr-2" />
-                {loading ? "Creating..." : "Start New Game"}
-              </Button>
+                <Play className="h-6 w-6 inline mr-2" />
+                {loading ? "Creating..." : "Start Game"}
+              </button>
             </motion.div>
           ) : (
             <>
@@ -109,50 +120,49 @@ export default function PokerGame() {
               </AnimatePresence>
             </>
           )}
+
+          {/* Deal Button - Centered at bottom when needed */}
+          {game && canDeal && (
+            <div className="absolute bottom-32 left-1/2 transform -translate-x-1/2 z-20">
+              <button
+                onClick={startHand}
+                disabled={loading}
+                className="px-8 py-4 bg-green-600 hover:bg-green-500 text-white font-bold text-lg rounded-xl shadow-lg transform hover:scale-105 transition-all"
+                data-testid="deal-btn"
+              >
+                <Play className="h-5 w-5 inline mr-2" />
+                {loading ? "Dealing..." : "Deal Cards"}
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Action Bar */}
-        {game && !isHandOver && game.phase !== "waiting" && (
-          <ActionBar />
-        )}
-
-        {/* Deal Button */}
-        {game && canDeal && (
-          <div className="absolute bottom-6 left-1/2 transform -translate-x-1/2">
+        {/* Right Panel - Probability Panel */}
+        {settings.showProbabilities && (
+          <motion.div
+            initial={false}
+            animate={{ width: panelCollapsed ? 0 : 320 }}
+            className="relative bg-gray-900 border-l border-gray-700 flex flex-col overflow-hidden"
+            data-testid="probability-panel"
+          >
             <Button
-              size="lg"
-              onClick={startHand}
-              disabled={loading}
-              className="action-btn bg-primary hover:bg-primary/90 shadow-lg"
-              data-testid="deal-btn"
+              variant="ghost"
+              size="icon"
+              className="absolute -left-3 top-1/2 transform -translate-y-1/2 z-10 bg-gray-800 border border-gray-600 rounded-full h-6 w-6 hover:bg-gray-700"
+              onClick={() => setPanelCollapsed(!panelCollapsed)}
+              data-testid="toggle-panel-btn"
             >
-              <Play className="h-5 w-5 mr-2" />
-              {loading ? "Dealing..." : "Deal New Hand"}
+              {panelCollapsed ? <ChevronLeft className="h-4 w-4 text-white" /> : <ChevronRight className="h-4 w-4 text-white" />}
             </Button>
-          </div>
+
+            {!panelCollapsed && <ProbabilityPanel />}
+          </motion.div>
         )}
       </div>
 
-      {/* Right Panel - Probability Panel */}
-      {settings.showProbabilities && (
-        <motion.div
-          initial={false}
-          animate={{ width: panelCollapsed ? 48 : 320 }}
-          className="relative border-l border-border bg-card/95 backdrop-blur-md flex flex-col h-full md:h-screen transition-all duration-300"
-          data-testid="probability-panel"
-        >
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute -left-3 top-1/2 transform -translate-y-1/2 z-10 bg-card border border-border rounded-full h-6 w-6"
-            onClick={() => setPanelCollapsed(!panelCollapsed)}
-            data-testid="toggle-panel-btn"
-          >
-            {panelCollapsed ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-          </Button>
-
-          {!panelCollapsed && <ProbabilityPanel />}
-        </motion.div>
+      {/* Action Bar - Fixed at bottom */}
+      {game && !isHandOver && game.phase !== "waiting" && (
+        <ActionBar />
       )}
 
       {/* Modals */}

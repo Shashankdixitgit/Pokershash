@@ -8,33 +8,32 @@ export default function PokerTable() {
 
   if (!game) return null;
 
-  // Position players around the table
+  // Position players around the table - cleaner layout
   const getPlayerPosition = (index, total) => {
-    // For oval table layout
     const positions = {
       4: [
-        { bottom: '5%', left: '50%', transform: 'translateX(-50%)' }, // Bottom (human)
-        { top: '50%', left: '5%', transform: 'translateY(-50%)' }, // Left
-        { top: '5%', left: '50%', transform: 'translateX(-50%)' }, // Top
-        { top: '50%', right: '5%', transform: 'translateY(-50%)' }, // Right
+        { bottom: '8%', left: '50%', transform: 'translateX(-50%)' },
+        { top: '50%', left: '12%', transform: 'translateY(-50%)' },
+        { top: '8%', left: '50%', transform: 'translateX(-50%)' },
+        { top: '50%', right: '12%', transform: 'translateY(-50%)' },
       ],
       6: [
-        { bottom: '2%', left: '50%', transform: 'translateX(-50%)' }, // Bottom (human)
-        { bottom: '15%', left: '8%' }, // Bottom left
-        { top: '15%', left: '8%' }, // Top left
-        { top: '2%', left: '50%', transform: 'translateX(-50%)' }, // Top
-        { top: '15%', right: '8%' }, // Top right
-        { bottom: '15%', right: '8%' }, // Bottom right
+        { bottom: '4%', left: '50%', transform: 'translateX(-50%)' },
+        { bottom: '25%', left: '8%' },
+        { top: '25%', left: '8%' },
+        { top: '4%', left: '50%', transform: 'translateX(-50%)' },
+        { top: '25%', right: '8%' },
+        { bottom: '25%', right: '8%' },
       ],
       8: [
-        { bottom: '2%', left: '50%', transform: 'translateX(-50%)' }, // Bottom (human)
-        { bottom: '10%', left: '10%' }, // Bottom left
-        { top: '40%', left: '2%', transform: 'translateY(-50%)' }, // Left
-        { top: '10%', left: '10%' }, // Top left
-        { top: '2%', left: '50%', transform: 'translateX(-50%)' }, // Top
-        { top: '10%', right: '10%' }, // Top right
-        { top: '40%', right: '2%', transform: 'translateY(-50%)' }, // Right
-        { bottom: '10%', right: '10%' }, // Bottom right
+        { bottom: '4%', left: '50%', transform: 'translateX(-50%)' },
+        { bottom: '18%', left: '15%' },
+        { top: '50%', left: '5%', transform: 'translateY(-50%)' },
+        { top: '18%', left: '15%' },
+        { top: '4%', left: '50%', transform: 'translateX(-50%)' },
+        { top: '18%', right: '15%' },
+        { top: '50%', right: '5%', transform: 'translateY(-50%)' },
+        { bottom: '18%', right: '15%' },
       ],
     };
 
@@ -42,104 +41,88 @@ export default function PokerTable() {
     return tablePositions[index] || {};
   };
 
-  const getPhaseLabel = () => {
-    switch (game.phase) {
-      case "preflop": return "Pre-Flop";
-      case "flop": return "Flop";
-      case "turn": return "Turn";
-      case "river": return "River";
-      case "showdown": return "Showdown";
-      case "finished": return "Hand Complete";
-      default: return "Waiting";
-    }
-  };
-
   return (
-    <div className="relative w-[90%] max-w-4xl aspect-[2/1]" data-testid="poker-table">
-      {/* Table Shape */}
-      <div className="absolute inset-0 rounded-[100px] border-[12px] border-[#1a2e26] shadow-2xl bg-gradient-to-br from-[#0d1f18] via-[#0a1912] to-[#0d1f18] overflow-hidden">
-        {/* Felt pattern overlay */}
-        <div className="absolute inset-0 opacity-10">
-          <div className="w-full h-full" style={{
-            backgroundImage: `radial-gradient(circle at 2px 2px, rgba(16, 185, 129, 0.3) 1px, transparent 0)`,
-            backgroundSize: '20px 20px'
-          }} />
-        </div>
+    <div className="relative w-full max-w-5xl mx-auto" style={{ aspectRatio: '16/10' }} data-testid="poker-table">
+      {/* Outer table border - wood grain effect */}
+      <div className="absolute inset-0 rounded-[60px] bg-gradient-to-b from-[#4a3728] via-[#3d2e22] to-[#2a1f17] p-3 shadow-2xl">
+        {/* Inner felt area */}
+        <div className="relative w-full h-full rounded-[50px] overflow-hidden"
+          style={{
+            background: 'linear-gradient(180deg, #1a5c3a 0%, #145a35 50%, #0f4a2c 100%)',
+            boxShadow: 'inset 0 0 100px rgba(0,0,0,0.4)'
+          }}>
+          
+          {/* Felt texture pattern */}
+          <div className="absolute inset-0 opacity-30"
+            style={{
+              backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4'/%3E%3C/filter%3E%3Crect width='100' height='100' filter='url(%23noise)' opacity='0.5'/%3E%3C/svg%3E")`,
+            }}
+          />
 
-        {/* Inner ring */}
-        <div className="absolute inset-8 rounded-[80px] border border-[#065f46]/30" />
+          {/* Table rail/edge highlight */}
+          <div className="absolute inset-4 rounded-[40px] border-2 border-[#0d3d24] opacity-50" />
 
-        {/* Center area - Pot and Community Cards */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
-          {/* Phase indicator */}
-          <motion.div
-            key={game.phase}
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="px-3 py-1 rounded-full bg-secondary/50 border border-border text-xs font-medium text-muted-foreground"
-          >
-            {getPhaseLabel()}
-          </motion.div>
+          {/* Center area - Community Cards & Pot */}
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            {/* Pot display */}
+            <motion.div
+              key={game.pot}
+              initial={{ scale: 1 }}
+              animate={{ scale: [1, 1.05, 1] }}
+              transition={{ duration: 0.3 }}
+              className="mb-4"
+            >
+              <div className="flex items-center justify-center">
+                {/* Chip stack icon */}
+                <div className="relative mr-2">
+                  <div className="w-6 h-6 rounded-full bg-gray-200 border-2 border-gray-400 absolute top-0" />
+                  <div className="w-6 h-6 rounded-full bg-red-500 border-2 border-red-700 absolute top-[-4px]" />
+                  <div className="w-6 h-6 rounded-full bg-blue-500 border-2 border-blue-700 relative top-[-8px]" />
+                </div>
+                <span className="text-white text-3xl font-bold drop-shadow-lg ml-4" style={{ textShadow: '2px 2px 4px rgba(0,0,0,0.5)' }}>
+                  ${game.pot}
+                </span>
+              </div>
+            </motion.div>
 
-          {/* Community Cards */}
-          <div className="flex gap-2" data-testid="community-cards">
-            {[...Array(5)].map((_, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ 
-                  opacity: game.community_cards[i] ? 1 : 0.2, 
-                  scale: game.community_cards[i] ? 1 : 0.9 
-                }}
-                transition={{ delay: i * 0.1 }}
-              >
-                {game.community_cards[i] ? (
-                  <PlayingCard card={game.community_cards[i]} size="lg" />
-                ) : (
-                  <div className="w-14 h-20 rounded-lg border border-dashed border-border/50 bg-black/20" />
-                )}
-              </motion.div>
-            ))}
+            {/* Community Cards */}
+            <div className="flex gap-3" data-testid="community-cards">
+              {[...Array(5)].map((_, i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: -20 }}
+                  animate={{ 
+                    opacity: game.community_cards[i] ? 1 : 0.3, 
+                    y: 0
+                  }}
+                  transition={{ delay: i * 0.15, duration: 0.3 }}
+                >
+                  {game.community_cards[i] ? (
+                    <PlayingCard card={game.community_cards[i]} size="lg" />
+                  ) : (
+                    <div className="w-16 h-24 rounded-lg bg-black/20 border border-white/10" />
+                  )}
+                </motion.div>
+              ))}
+            </div>
           </div>
-
-          {/* Pot */}
-          <motion.div
-            key={game.pot}
-            initial={{ scale: 1 }}
-            animate={{ scale: [1, 1.05, 1] }}
-            transition={{ duration: 0.3 }}
-            className="flex items-center gap-2 px-4 py-2 rounded-full bg-black/40 border border-[hsl(43,96%,56%)]/30"
-          >
-            <span className="text-xs text-muted-foreground">Pot</span>
-            <span className="font-mono font-bold text-[hsl(43,96%,56%)]" data-testid="pot-amount">
-              ${game.pot}
-            </span>
-          </motion.div>
         </div>
       </div>
 
-      {/* Player Seats */}
+      {/* Player Seats - positioned outside the felt */}
       {game.players.map((player, index) => (
         <div
           key={player.id}
-          className="absolute"
+          className="absolute z-10"
           style={getPlayerPosition(index, game.players.length)}
         >
-          <PlayerSeat player={player} isCurrentTurn={index === game.current_player_index} />
+          <PlayerSeat 
+            player={player} 
+            isCurrentTurn={index === game.current_player_index && game.phase !== 'waiting' && game.phase !== 'showdown' && game.phase !== 'finished'} 
+            isDealer={index === game.dealer_index}
+          />
         </div>
       ))}
-
-      {/* Game Log (Last action) */}
-      {game.last_action && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="absolute bottom-[-50px] left-1/2 transform -translate-x-1/2 px-3 py-1.5 rounded-lg bg-card/80 border border-border text-sm text-muted-foreground"
-          data-testid="last-action"
-        >
-          {game.last_action}
-        </motion.div>
-      )}
     </div>
   );
 }
