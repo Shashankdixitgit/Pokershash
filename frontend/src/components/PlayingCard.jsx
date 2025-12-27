@@ -8,7 +8,7 @@ const SUIT_SYMBOLS = {
   spades: "♠",
 };
 
-export default function PlayingCard({ card, size = "md", faceDown = false, className, delay = 0 }) {
+export default function PlayingCard({ card, size = "md", faceDown = false, className, delay = 0, dealFrom = "deck" }) {
   const sizes = {
     sm: { w: 44, h: 62 },
     md: { w: 56, h: 78 },
@@ -16,25 +16,40 @@ export default function PlayingCard({ card, size = "md", faceDown = false, class
   };
   const s = sizes[size];
 
-  // Card flip animation variants
-  const cardVariants = {
-    faceDown: {
+  // Smooth dealing animation from deck position
+  const dealAnimation = {
+    initial: {
+      x: dealFrom === "deck" ? -200 : 0,
+      y: dealFrom === "deck" ? -100 : 0,
       rotateY: 180,
-      transition: { duration: 0.4, delay }
+      rotateZ: dealFrom === "deck" ? -30 : 0,
+      scale: 0.3,
+      opacity: 0,
     },
-    faceUp: {
-      rotateY: 0,
-      transition: { duration: 0.4, delay }
+    animate: {
+      x: 0,
+      y: 0,
+      rotateY: faceDown ? 180 : 0,
+      rotateZ: 0,
+      scale: 1,
+      opacity: 1,
+      transition: {
+        duration: 0.6,
+        delay,
+        type: "spring",
+        stiffness: 120,
+        damping: 14,
+      }
     }
   };
 
   if (faceDown) {
     return (
       <motion.div
-        initial={{ rotateY: 0, scale: 0.5, opacity: 0 }}
-        animate={{ rotateY: 0, scale: 1, opacity: 1 }}
-        transition={{ duration: 0.3, delay }}
-        className={cn("rounded-lg shadow-lg", className)}
+        variants={dealAnimation}
+        initial="initial"
+        animate="animate"
+        className={cn("rounded-lg shadow-lg perspective-1000", className)}
         style={{ 
           width: s.w, 
           height: s.h,
@@ -73,16 +88,10 @@ export default function PlayingCard({ card, size = "md", faceDown = false, class
 
   return (
     <motion.div
-      initial={{ rotateY: 180, scale: 0.5, opacity: 0 }}
-      animate={{ rotateY: 0, scale: 1, opacity: 1 }}
-      transition={{ 
-        duration: 0.5, 
-        delay,
-        type: "spring",
-        stiffness: 200,
-        damping: 20
-      }}
-      className={cn("rounded-lg shadow-lg relative overflow-hidden", className)}
+      variants={dealAnimation}
+      initial="initial"
+      animate="animate"
+      className={cn("rounded-lg shadow-lg relative overflow-hidden perspective-1000", className)}
       style={{ 
         width: s.w, 
         height: s.h,
