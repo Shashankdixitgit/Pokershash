@@ -40,6 +40,7 @@ export const api = {
   getGame: (gameId) => axios.get(`${API}/game/${gameId}`),
   playerAction: (gameId, action, amount = 0) => 
     axios.post(`${API}/game/action`, { game_id: gameId, action, amount }),
+  aiStep: (gameId) => axios.post(`${API}/game/${gameId}/ai-step`),
   getCoaching: (gameId) => axios.post(`${API}/game/${gameId}/coaching`),
   getStats: (userId) => axios.get(`${API}/stats/${userId}`),
   getHistory: (userId) => axios.get(`${API}/history/${userId}`),
