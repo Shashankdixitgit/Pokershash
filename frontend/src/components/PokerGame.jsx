@@ -123,7 +123,7 @@ export default function PokerGame() {
 
           {/* Deal Button - Centered at bottom when needed */}
           {game && canDeal && (
-            <div className="absolute bottom-32 left-1/2 transform -translate-x-1/2 z-20">
+            <div className="absolute bottom-8 left-1/2 transform -translate-x-1/2 z-20">
               <button
                 onClick={startHand}
                 disabled={loading}
@@ -160,9 +160,11 @@ export default function PokerGame() {
         )}
       </div>
 
-      {/* Action Bar - Fixed at bottom */}
+      {/* Action Bar - Fixed at bottom with spacing */}
       {game && !isHandOver && game.phase !== "waiting" && (
-        <ActionBar />
+        <div className="pb-4">
+          <ActionBar />
+        </div>
       )}
 
       {/* Modals */}

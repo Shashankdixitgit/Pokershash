@@ -41,18 +41,21 @@ export default function PlayerSeat({ player, isCurrentTurn, isDealer }) {
     >
       {/* Cards */}
       {player.cards && player.cards.length > 0 && player.is_active && (
-        <div className="flex mb-2" style={{ marginLeft: -8 }} data-testid={`player-cards-${player.name}`}>
+        <div className={cn("flex", player.is_human ? "mb-3" : "mb-2")} style={{ marginLeft: player.is_human ? 0 : -8 }} data-testid={`player-cards-${player.name}`}>
           {player.cards.map((card, i) => (
             <motion.div
               key={i}
               initial={{ x: 0 }}
-              animate={{ x: i === 0 ? -8 : 8, rotate: i === 0 ? -8 : 8 }}
+              animate={{ 
+                x: player.is_human ? (i === 0 ? -4 : 4) : (i === 0 ? -8 : 8), 
+                rotate: player.is_human ? (i === 0 ? -5 : 5) : (i === 0 ? -8 : 8) 
+              }}
               style={{ zIndex: i }}
             >
               <PlayingCard
                 card={showCards ? card : null}
                 faceDown={!showCards}
-                size="md"
+                size={player.is_human ? "lg" : "md"}
               />
             </motion.div>
           ))}
