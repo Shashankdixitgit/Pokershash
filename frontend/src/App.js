@@ -62,7 +62,7 @@ function GameProvider({ children }) {
     bigBlind: 20,
     showProbabilities: true,
     showCoaching: true,
-    aiDifficulty: "adaptive",
+    aiDifficulty: "casual",
     soundEnabled: true,
     gameMode: "cash", // "cash" or "tournament"
   });
