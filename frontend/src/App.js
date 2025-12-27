@@ -29,8 +29,8 @@ export const playSound = (type, volume = 0.3) => {
   try {
     const audio = new Audio(sounds[type] || sounds.chip);
     audio.volume = volume;
-    audio.play().catch(() => {});
-  } catch (e) {}
+    audio.play().catch(() => { /* ignore audio errors */ });
+  } catch (e) { /* ignore audio errors */ }
 };
 
 // API Helper
