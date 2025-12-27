@@ -933,35 +933,100 @@ async def get_coaching_insight(game_id: str):
     community = format_cards(game.community_cards) if game.community_cards else "none"
     won = game.winner_id == human_player.id
     
-    prompt = f"""You are a poker coach. Analyze this hand briefly in 1-2 sentences:
+    # Get opponent info for detailed analysis
+    opponents_info = []
+    for p in game.players:
+        if not p.is_human and p.is_active:
+            personality_info = AI_PERSONALITIES.get(p.personality, AI_PERSONALITIES["balanced"])
+            opponents_info.append(f"{p.name} ({personality_info['name']}): {personality_info['description']}")
     
-Player's hole cards: {player_cards}
-Community cards: {community}
-Final pot: ${game.pot}
-Result: {"Won" if won else "Lost"}
-Hand played: {game.winner_hand or "Unknown"}
-Game log: {'; '.join(game.game_log[-5:])}
+    prompt = f"""You are an expert poker coach providing a detailed hand analysis. Analyze this hand thoroughly:
 
-Provide a short, educational insight about the hand. Focus on pot odds, hand strength, or position. Be concise and helpful, not judgmental."""
+**Hand Details:**
+- Your hole cards: {player_cards}
+- Community cards: {community}
+- Final pot: ${game.pot}
+- Result: {"WON" if won else "LOST"}
+- Winning hand: {game.winner_hand or "Unknown"}
+
+**Action Summary:**
+{chr(10).join(game.game_log[-10:])}
+
+**Opponents at the table:**
+{chr(10).join(opponents_info)}
+
+Provide a comprehensive analysis with the following structure:
+
+1. **Hand Strength Analysis**: Evaluate the strength of your starting hand and how it developed through the streets.
+
+2. **Key Decision Points**: Identify 1-2 critical moments in the hand where your decision significantly impacted the outcome.
+
+3. **Opponent Reads**: Based on the opponent types at the table, what information could you have used to make better decisions?
+
+4. **Mathematical Considerations**: Discuss pot odds or implied odds relevant to this hand.
+
+5. **Recommendation**: One specific actionable tip to improve similar situations in the future.
+
+Keep each section to 1-2 sentences. Be educational and constructive, not judgmental."""
 
     try:
         llm_key = os.environ.get('EMERGENT_LLM_KEY')
         if not llm_key:
-            return {"insight": {"message": "Good hand! Keep learning and improving.", "decision_quality": "neutral"}}
+            # Provide a detailed fallback response
+            fallback_analysis = generate_fallback_analysis(human_player, game, won)
+            return {"insight": fallback_analysis}
         
         chat = LlmChat(
             api_key=llm_key,
             session_id=f"poker-coach-{game_id}",
-            system_message="You are a helpful poker coach. Keep responses to 1-2 sentences max."
+            system_message="You are a professional poker coach. Provide structured, educational analysis. Use clear paragraph breaks between sections."
         ).with_model("openai", "gpt-5.2")
         
         user_message = UserMessage(text=prompt)
         response = await chat.send_message(user_message)
         
-        return {"insight": {"message": response, "decision_quality": "good" if won else "learning"}}
+        return {"insight": {
+            "message": response,
+            "decision_quality": "good" if won else "learning",
+            "hand_strength": game.winner_hand,
+            "pot_size": game.pot,
+            "won": won
+        }}
     except Exception as e:
         logging.error(f"Coaching AI error: {e}")
-        return {"insight": {"message": "Review your hand strength relative to the board.", "decision_quality": "neutral"}}
+        fallback_analysis = generate_fallback_analysis(human_player, game, won)
+        return {"insight": fallback_analysis}
+
+def generate_fallback_analysis(human_player: Player, game: GameState, won: bool) -> dict:
+    """Generate a detailed fallback analysis when AI is unavailable"""
+    cards_desc = ""
+    if human_player.cards and len(human_player.cards) == 2:
+        c1, c2 = human_player.cards
+        r1, r2 = RANK_VALUES[c1.rank], RANK_VALUES[c2.rank]
+        suited = c1.suit == c2.suit
+        
+        if r1 == r2:
+            cards_desc = f"pocket {c1.rank}s - a solid starting hand"
+        elif r1 >= 11 or r2 >= 11:
+            cards_desc = f"high cards ({c1.rank}{c2.rank}{'s' if suited else 'o'}) - playable from most positions"
+        else:
+            cards_desc = f"speculative hand ({c1.rank}{c2.rank}{'s' if suited else 'o'}) - requires caution"
+    
+    analysis_parts = [
+        f"**Hand Strength Analysis**\nYou were dealt {cards_desc}. {'This hand connected well with the board.' if won else 'The board texture did not favor your hand.'}",
+        f"**Key Decision Points**\n{'Your aggression was rewarded this time.' if won else 'Consider the pot odds before committing chips with marginal holdings.'}",
+        f"**Opponent Reads**\nPay attention to betting patterns. Tight players who suddenly bet big usually have strong hands.",
+        f"**Mathematical Considerations**\nWith a pot of ${game.pot}, evaluate if the risk-reward ratio justifies your decisions.",
+        f"**Recommendation**\n{'Continue playing solid poker and value bet your strong hands.' if won else 'Focus on position and hand selection. Not every hand needs to be played.'}"
+    ]
+    
+    return {
+        "message": "\n\n".join(analysis_parts),
+        "decision_quality": "good" if won else "learning",
+        "hand_strength": game.winner_hand,
+        "pot_size": game.pot,
+        "won": won
+    }
 
 @api_router.get("/stats/{user_id}")
 async def get_user_stats(user_id: str):
