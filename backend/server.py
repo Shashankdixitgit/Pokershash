@@ -276,54 +276,109 @@ def get_default_probabilities() -> List[HandProbability]:
     return [HandProbability(hand_name=h, probability=0, is_possible=True) for h in hand_order]
 
 def get_ai_action(player: Player, game: GameState) -> tuple:
-    """Determine AI player action based on hand strength and game state"""
+    """Determine AI player action based on hand strength, position, and game state"""
     all_cards = player.cards + game.community_cards
     hand_rank, _, _ = evaluate_hand(all_cards) if len(all_cards) >= 2 else (0, [], "")
     
     call_amount = game.current_bet - player.current_bet
-    pot_odds = call_amount / (game.pot + call_amount + 1)
+    pot_odds = call_amount / (game.pot + call_amount + 1) if (game.pot + call_amount) > 0 else 0
     
-    # Simple AI logic based on hand strength
-    if hand_rank >= 7:  # Full house or better
-        if random.random() < 0.8:
-            raise_amount = min(game.pot, player.chips)
-            return (PlayerAction.RAISE, raise_amount)
+    # Calculate hand strength for preflop (hole cards only)
+    preflop_strength = 0
+    if len(player.cards) == 2:
+        c1, c2 = player.cards
+        r1, r2 = RANK_VALUES[c1.rank], RANK_VALUES[c2.rank]
+        suited = c1.suit == c2.suit
+        
+        # Premium hands: AA, KK, QQ, AK
+        if r1 == r2 and r1 >= 10:  # High pairs
+            preflop_strength = 10
+        elif r1 == r2 and r1 >= 7:  # Medium pairs
+            preflop_strength = 7
+        elif r1 == r2:  # Low pairs
+            preflop_strength = 5
+        elif (r1 >= 11 and r2 >= 11):  # Two high cards
+            preflop_strength = 6 + (1 if suited else 0)
+        elif (r1 == 12 and r2 >= 9) or (r2 == 12 and r1 >= 9):  # Ace + high
+            preflop_strength = 5 + (1 if suited else 0)
+        elif suited and abs(r1 - r2) <= 2:  # Suited connectors
+            preflop_strength = 4
+        elif r1 >= 9 or r2 >= 9:  # One high card
+            preflop_strength = 3
+        else:
+            preflop_strength = 1
+    
+    # Use preflop strength if no community cards yet
+    effective_strength = hand_rank if len(game.community_cards) > 0 else preflop_strength
+    
+    # Randomness factor for unpredictability
+    aggression = random.random()
+    
+    # Monster hands (Full House+): Very aggressive
+    if hand_rank >= 7:
+        if aggression < 0.85:
+            raise_amount = min(int(game.pot * 0.75), player.chips)
+            return (PlayerAction.RAISE, max(raise_amount, game.big_blind * 3))
         return (PlayerAction.CALL, call_amount)
     
-    elif hand_rank >= 5:  # Straight or better
-        if random.random() < 0.6:
-            raise_amount = min(game.pot // 2, player.chips)
-            return (PlayerAction.RAISE, raise_amount)
-        return (PlayerAction.CALL, call_amount)
-    
-    elif hand_rank >= 3:  # Two pair or better
+    # Strong hands (Straight, Flush): Aggressive
+    elif hand_rank >= 5:
         if call_amount == 0:
-            if random.random() < 0.4:
+            if aggression < 0.7:
+                raise_amount = min(int(game.pot * 0.6), player.chips)
+                return (PlayerAction.RAISE, max(raise_amount, game.big_blind * 2))
+            return (PlayerAction.CHECK, 0)
+        elif aggression < 0.8:
+            if aggression < 0.4:
+                raise_amount = min(int(game.pot * 0.5), player.chips)
+                return (PlayerAction.RAISE, max(raise_amount, call_amount + game.big_blind))
+            return (PlayerAction.CALL, call_amount)
+        return (PlayerAction.CALL, call_amount)
+    
+    # Medium hands (Three of a Kind, Two Pair): Call/Raise sometimes
+    elif hand_rank >= 3 or (len(game.community_cards) == 0 and preflop_strength >= 7):
+        if call_amount == 0:
+            if aggression < 0.5:
+                raise_amount = game.big_blind * random.randint(2, 4)
+                return (PlayerAction.RAISE, min(raise_amount, player.chips))
+            return (PlayerAction.CHECK, 0)
+        elif call_amount <= game.pot * 0.5:  # Reasonable bet to call
+            if aggression < 0.7:
+                return (PlayerAction.CALL, call_amount)
+            elif aggression < 0.85:
+                raise_amount = call_amount + game.big_blind * 2
+                return (PlayerAction.RAISE, min(raise_amount, player.chips))
+        elif aggression < 0.5:  # Sometimes call bigger bets
+            return (PlayerAction.CALL, call_amount)
+        return (PlayerAction.FOLD, 0)
+    
+    # Decent hands (One Pair, good preflop): Call often, sometimes raise
+    elif hand_rank >= 2 or (len(game.community_cards) == 0 and preflop_strength >= 4):
+        if call_amount == 0:
+            if aggression < 0.35:
+                raise_amount = game.big_blind * random.randint(2, 3)
+                return (PlayerAction.RAISE, min(raise_amount, player.chips))
+            return (PlayerAction.CHECK, 0)
+        elif call_amount <= game.big_blind * 3:  # Small bet
+            if aggression < 0.75:
+                return (PlayerAction.CALL, call_amount)
+        elif call_amount <= game.pot * 0.4:  # Medium bet
+            if aggression < 0.55:
+                return (PlayerAction.CALL, call_amount)
+        elif aggression < 0.25:  # Big bet - sometimes call
+            return (PlayerAction.CALL, call_amount)
+        return (PlayerAction.FOLD, 0)
+    
+    # Weak hands (High Card): Mostly check/fold, occasional bluff
+    else:
+        if call_amount == 0:
+            if aggression < 0.2:  # Occasional bluff
                 raise_amount = game.big_blind * 2
-                return (PlayerAction.RAISE, raise_amount)
+                return (PlayerAction.RAISE, min(raise_amount, player.chips))
             return (PlayerAction.CHECK, 0)
-        elif pot_odds < 0.3:
-            return (PlayerAction.CALL, call_amount)
-        elif random.random() < 0.3:
-            return (PlayerAction.CALL, call_amount)
-        return (PlayerAction.FOLD, 0)
-    
-    elif hand_rank >= 2:  # One pair
-        if call_amount == 0:
-            return (PlayerAction.CHECK, 0)
-        elif pot_odds < 0.2 and random.random() < 0.5:
-            return (PlayerAction.CALL, call_amount)
-        elif random.random() < 0.2:
-            return (PlayerAction.CALL, call_amount)
-        return (PlayerAction.FOLD, 0)
-    
-    else:  # High card
-        if call_amount == 0:
-            if random.random() < 0.2:
-                raise_amount = game.big_blind
-                return (PlayerAction.RAISE, raise_amount)
-            return (PlayerAction.CHECK, 0)
-        elif random.random() < 0.1:
+        elif call_amount <= game.big_blind * 2 and aggression < 0.35:
+            return (PlayerAction.CALL, call_amount)  # Call min bets sometimes
+        elif aggression < 0.1:  # Rare bluff-call
             return (PlayerAction.CALL, call_amount)
         return (PlayerAction.FOLD, 0)
 
