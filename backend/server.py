@@ -576,6 +576,7 @@ async def create_game(request: CreateGameRequest):
         deck=deck,
         small_blind=settings.small_blind,
         big_blind=settings.big_blind,
+        ai_difficulty=settings.ai_difficulty,
         phase=GamePhase.WAITING
     )
     
