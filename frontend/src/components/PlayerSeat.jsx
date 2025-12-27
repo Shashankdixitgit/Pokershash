@@ -3,130 +3,110 @@ import PlayingCard from "./PlayingCard";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
-export default function PlayerSeat({ player, isCurrentTurn, isDealer }) {
+export default function PlayerSeat({ player, isCurrentTurn, isDealer, showAction }) {
   const { game } = useGame();
   
   const isWinner = game?.winner_id === player.id;
   const showCards = player.is_human || game?.phase === "showdown";
 
-  // Generate chip stack visualization
-  const renderChipStack = () => {
-    return (
-      <div className="flex gap-0.5">
-        {[...Array(3)].map((_, i) => (
-          <div key={i} className="relative" style={{ marginTop: i * -8 }}>
-            <div 
-              className={cn(
-                "w-5 h-5 rounded-full border-2 shadow-sm",
-                i === 0 && "bg-gray-100 border-gray-300",
-                i === 1 && "bg-red-500 border-red-700",
-                i === 2 && "bg-blue-500 border-blue-700"
-              )}
-            />
-          </div>
-        ))}
-      </div>
-    );
+  // Get last action for speech bubble
+  const getActionText = () => {
+    if (!player.is_active) return "Fold";
+    if (player.is_all_in) return "All In";
+    if (player.current_bet > 0) return `$${player.current_bet}`;
+    if (player.has_acted) return "Check";
+    return null;
   };
 
+  const actionText = getActionText();
+
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.9 }}
-      animate={{ opacity: 1, scale: 1 }}
-      className={cn(
-        "flex flex-col items-center",
-        !player.is_active && "opacity-50"
-      )}
-      data-testid={`player-seat-${player.name}`}
-    >
+    <div className={cn("flex flex-col items-center", !player.is_active && "opacity-60")} data-testid={`player-seat-${player.name}`}>
       {/* Cards */}
       {player.cards && player.cards.length > 0 && player.is_active && (
-        <div className={cn("flex", player.is_human ? "mb-3" : "mb-2")} style={{ marginLeft: player.is_human ? 0 : -8 }} data-testid={`player-cards-${player.name}`}>
+        <div className="flex mb-2" data-testid={`player-cards-${player.name}`}>
           {player.cards.map((card, i) => (
             <motion.div
               key={i}
-              initial={{ x: 0 }}
-              animate={{ 
-                x: player.is_human ? (i === 0 ? -4 : 4) : (i === 0 ? -8 : 8), 
-                rotate: player.is_human ? (i === 0 ? -5 : 5) : (i === 0 ? -8 : 8) 
+              initial={{ scale: 0.8, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ delay: i * 0.1 }}
+              style={{ 
+                marginLeft: i > 0 ? -15 : 0,
+                transform: `rotate(${i === 0 ? -5 : 5}deg)`,
+                zIndex: i
               }}
-              style={{ zIndex: i }}
             >
               <PlayingCard
                 card={showCards ? card : null}
                 faceDown={!showCards}
-                size={player.is_human ? "lg" : "md"}
+                size={player.is_human ? "lg" : "sm"}
               />
             </motion.div>
           ))}
         </div>
       )}
 
-      {/* Chip stack next to player */}
-      <div className="flex items-center gap-2 mb-1">
-        {renderChipStack()}
+      {/* Chip stack */}
+      <div className="flex gap-0.5 mb-1">
+        <div className="w-4 h-4 rounded-full bg-gray-200 border border-gray-400 shadow-sm" />
+        <div className="w-4 h-4 rounded-full bg-red-500 border border-red-700 shadow-sm" style={{ marginTop: -2 }} />
+        <div className="w-4 h-4 rounded-full bg-blue-500 border border-blue-700 shadow-sm" style={{ marginTop: -4 }} />
       </div>
 
       {/* Name plate */}
-      <div 
-        className={cn(
-          "relative px-4 py-1.5 rounded-lg min-w-[80px] text-center",
-          player.is_human 
-            ? "bg-yellow-500 text-black" 
-            : "bg-red-700 text-white",
-          isCurrentTurn && "ring-2 ring-white ring-offset-2 ring-offset-transparent animate-pulse"
-        )}
-        style={{
-          boxShadow: '0 2px 4px rgba(0,0,0,0.3)'
-        }}
-      >
-        {/* Dealer button */}
-        {isDealer && (
-          <div className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-white text-black text-xs font-bold flex items-center justify-center border-2 border-gray-400 shadow-md">
-            D
-          </div>
-        )}
-        
-        <div className="text-sm font-bold">${player.chips}</div>
+      <div className={cn(
+        "relative rounded-lg overflow-hidden min-w-[80px]",
+        isCurrentTurn && "ring-2 ring-yellow-400 ring-offset-2 ring-offset-transparent"
+      )}>
+        {/* Chips amount - red bar */}
+        <div className="bg-red-600 text-white text-center py-1 px-3 text-sm font-bold">
+          ${player.chips}
+        </div>
+        {/* Name - gray bar */}
         <div className={cn(
-          "text-xs",
-          player.is_human ? "text-black/80" : "text-white/80"
+          "text-center py-1 px-3 text-sm font-medium",
+          player.is_human ? "bg-yellow-500 text-black" : "bg-gray-600 text-white"
         )}>
           {player.name}
         </div>
+        
+        {/* Dealer button */}
+        {isDealer && (
+          <div className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-white text-red-600 text-xs font-bold flex items-center justify-center border border-red-600 shadow">
+            D
+          </div>
+        )}
       </div>
 
-      {/* Action indicator */}
-      {!player.is_active && (
+      {/* Action speech bubble */}
+      {showAction && actionText && (
         <motion.div
-          initial={{ opacity: 0, y: -5 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mt-1 px-3 py-0.5 rounded-full bg-white/90 text-gray-700 text-xs font-medium shadow"
+          initial={{ scale: 0, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="mt-2 px-3 py-1 bg-white rounded-full text-gray-800 text-sm font-medium shadow-lg"
+          style={{
+            position: 'relative',
+          }}
         >
-          Fold
+          {actionText}
+          {/* Speech bubble tail */}
+          <div 
+            className="absolute -top-1 left-1/2 transform -translate-x-1/2 w-2 h-2 bg-white rotate-45"
+          />
         </motion.div>
       )}
 
-      {player.current_bet > 0 && (
+      {/* Winner badge */}
+      {isWinner && (
         <motion.div
           initial={{ scale: 0 }}
           animate={{ scale: 1 }}
-          className="mt-1 px-3 py-0.5 rounded-full bg-white/90 text-gray-700 text-xs font-medium shadow"
+          className="mt-2 px-4 py-1 bg-yellow-400 text-black text-sm font-bold rounded-full shadow-lg"
         >
-          ${player.current_bet}
+          WINNER!
         </motion.div>
       )}
-
-      {/* Winner indicator */}
-      {isWinner && (
-        <motion.div
-          initial={{ scale: 0, y: 10 }}
-          animate={{ scale: 1, y: 0 }}
-          className="mt-2 px-3 py-1 rounded-full bg-yellow-400 text-black text-xs font-bold shadow-lg"
-        >
-          Winner!
-        </motion.div>
-      )}
-    </motion.div>
+    </div>
   );
 }
