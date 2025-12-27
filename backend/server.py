@@ -97,6 +97,8 @@ class GameState(BaseModel):
     last_action: Optional[str] = None
     game_log: List[str] = []
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    # Hand replay data
+    hand_history: List[Dict[str, Any]] = []  # Stores each action for replay
 
 class GameSettings(BaseModel):
     table_size: int = 6
