@@ -172,45 +172,6 @@ function GameProvider({ children }) {
     setLoading(false);
   }, [settings]);
 
-  const startHand = useCallback(async () => {
-    if (!gameId) return;
-    setLoading(true);
-    setCoaching(null);
-    try {
-      const res = await api.startHand(gameId);
-      setGame(res.data.game);
-      setProbabilities(res.data.probabilities);
-      playSoundIfEnabled('deal');
-      
-      // Update tournament info
-      if (tournamentInfo) {
-        const newHandsPlayed = tournamentInfo.handsPlayed + 1;
-        const newBlindLevel = Math.floor(newHandsPlayed / tournamentInfo.blindsIncrease) + 1;
-        const playersRemaining = res.data.game.players.filter(p => p.chips > 0).length;
-        
-        setTournamentInfo(prev => ({
-          ...prev,
-          handsPlayed: newHandsPlayed,
-          blindLevel: newBlindLevel,
-          playersRemaining,
-        }));
-        
-        // Check for blind increase
-        if (newBlindLevel > tournamentInfo.blindLevel) {
-          toast.info(`Blinds increased! Level ${newBlindLevel}`);
-        }
-      }
-      
-      // Process AI turns step by step
-      await processAITurnsStepByStep(gameId);
-      
-    } catch (e) {
-      console.error(e);
-      toast.error(e.response?.data?.detail || "Failed to start hand");
-    }
-    setLoading(false);
-  }, [gameId, playSoundIfEnabled, tournamentInfo]);
-
   // Process AI turns one at a time with delay
   const processAITurnsStepByStep = useCallback(async (gId) => {
     const processNextStep = async () => {
@@ -248,38 +209,11 @@ function GameProvider({ children }) {
       }
     };
     
-    await processNextStep();
+    return await processNextStep();
   }, [playSoundIfEnabled]);
 
-  const performAction = useCallback(async (action, amount = 0) => {
-    if (!gameId) return;
-    setLoading(true);
-    try {
-      const res = await api.playerAction(gameId, action, amount);
-      setGame(res.data.game);
-      setProbabilities(res.data.probabilities);
-      
-      // Check if hand is over
-      if (res.data.game.phase === "showdown" || res.data.game.phase === "finished") {
-        await handleHandEnd(res.data.game);
-      } else {
-        // Process AI turns step by step after player action
-        const finalState = await processAITurnsStepByStep(gameId);
-        
-        // Check if hand ended after AI turns
-        if (finalState && (finalState.game.phase === "showdown" || finalState.game.phase === "finished")) {
-          await handleHandEnd(finalState.game);
-        }
-      }
-    } catch (e) {
-      console.error(e);
-      toast.error(e.response?.data?.detail || "Action failed");
-    }
-    setLoading(false);
-  }, [gameId, processAITurnsStepByStep]);
-
   // Handle end of hand (showdown or finished)
-  const handleHandEnd = useCallback(async (gameState) => {
+  const handleHandEnd = useCallback(async (gameState, gId) => {
     const humanPlayer = gameState.players.find(p => p.is_human);
     const won = gameState.winner_id === humanPlayer?.id;
     
@@ -307,9 +241,9 @@ function GameProvider({ children }) {
     }
     
     // Get coaching insight
-    if (settings.showCoaching) {
+    if (settings.showCoaching && gId) {
       try {
-        const coachRes = await api.getCoaching(gameId);
+        const coachRes = await api.getCoaching(gId);
         if (coachRes.data.insight) {
           setCoaching(coachRes.data.insight);
         }
@@ -317,7 +251,78 @@ function GameProvider({ children }) {
         console.log("Coaching not available");
       }
     }
-  }, [gameId, settings.showCoaching, userId, playSoundIfEnabled, tournamentInfo, loadStats]);
+  }, [settings.showCoaching, userId, playSoundIfEnabled, tournamentInfo, loadStats]);
+
+  const startHand = useCallback(async () => {
+    if (!gameId) return;
+    setLoading(true);
+    setCoaching(null);
+    try {
+      const res = await api.startHand(gameId);
+      setGame(res.data.game);
+      setProbabilities(res.data.probabilities);
+      playSoundIfEnabled('deal');
+      
+      // Update tournament info
+      if (tournamentInfo) {
+        const newHandsPlayed = tournamentInfo.handsPlayed + 1;
+        const newBlindLevel = Math.floor(newHandsPlayed / tournamentInfo.blindsIncrease) + 1;
+        const playersRemaining = res.data.game.players.filter(p => p.chips > 0).length;
+        
+        setTournamentInfo(prev => ({
+          ...prev,
+          handsPlayed: newHandsPlayed,
+          blindLevel: newBlindLevel,
+          playersRemaining,
+        }));
+        
+        // Check for blind increase
+        if (newBlindLevel > tournamentInfo.blindLevel) {
+          toast.info(`Blinds increased! Level ${newBlindLevel}`);
+        }
+      }
+      
+      // Process AI turns step by step
+      const finalState = await processAITurnsStepByStep(gameId);
+      
+      // Check if hand ended during AI turns
+      if (finalState && (finalState.game.phase === "showdown" || finalState.game.phase === "finished")) {
+        await handleHandEnd(finalState.game, gameId);
+      }
+      
+    } catch (e) {
+      console.error(e);
+      toast.error(e.response?.data?.detail || "Failed to start hand");
+    }
+    setLoading(false);
+  }, [gameId, playSoundIfEnabled, tournamentInfo, processAITurnsStepByStep, handleHandEnd]);
+
+  const performAction = useCallback(async (action, amount = 0) => {
+    if (!gameId) return;
+    setLoading(true);
+    try {
+      const res = await api.playerAction(gameId, action, amount);
+      setGame(res.data.game);
+      setProbabilities(res.data.probabilities);
+      
+      // Check if hand is over
+      if (res.data.game.phase === "showdown" || res.data.game.phase === "finished") {
+        await handleHandEnd(res.data.game, gameId);
+      } else {
+        // Process AI turns step by step after player action
+        const finalState = await processAITurnsStepByStep(gameId);
+        
+        // Check if hand ended after AI turns
+        if (finalState && (finalState.game.phase === "showdown" || finalState.game.phase === "finished")) {
+          await handleHandEnd(finalState.game, gameId);
+        }
+      }
+    } catch (e) {
+      console.error(e);
+      toast.error(e.response?.data?.detail || "Action failed");
+    }
+    setLoading(false);
+  }, [gameId, processAITurnsStepByStep, handleHandEnd]);
 
   useEffect(() => {
     loadStats();
