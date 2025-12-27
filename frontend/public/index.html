@@ -21,18 +21,21 @@
         <title>PokerTheory - Learn Poker</title>
         <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
         <style>
-            #emergent-badge, [id*="emergent-badge"], a[href*="emergent.sh"] { display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
+            #emergent-badge { display: none !important; visibility: hidden !important; width: 0 !important; height: 0 !important; overflow: hidden !important; position: absolute !important; left: -9999px !important; }
         </style>
         <script>
-            // Remove emergent badge
-            function removeBadge() {
-                var badge = document.getElementById('emergent-badge');
-                if (badge) badge.remove();
-                var links = document.querySelectorAll('a[href*="emergent.sh"]');
-                links.forEach(function(l) { l.remove(); });
-            }
-            setInterval(removeBadge, 100);
-            document.addEventListener('DOMContentLoaded', removeBadge);
+            (function() {
+                function hideBadge() {
+                    var el = document.getElementById('emergent-badge');
+                    if (el) { el.style.cssText = 'display:none!important;visibility:hidden!important;width:0!important;height:0!important;'; }
+                }
+                setInterval(hideBadge, 50);
+                var observer = new MutationObserver(hideBadge);
+                document.addEventListener('DOMContentLoaded', function() {
+                    hideBadge();
+                    observer.observe(document.body, { childList: true, subtree: true });
+                });
+            })();
         </script>
         <!--
         These two scripts have been added for the Visual Edits, please do not edit or remove them
