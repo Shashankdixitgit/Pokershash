@@ -1,4 +1,4 @@
-import { useState, useEffect, createContext, useContext, useCallback } from "react";
+import { useState, useEffect, createContext, useContext, useCallback, useRef } from "react";
 import "@/App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import axios from "axios";
@@ -16,6 +16,22 @@ const API = `${BACKEND_URL}/api`;
 export const GameContext = createContext(null);
 
 export const useGame = () => useContext(GameContext);
+
+// Sound effects utility
+const sounds = {
+  deal: 'https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3',
+  chip: 'https://assets.mixkit.co/active_storage/sfx/2003/2003-preview.mp3',
+  win: 'https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3',
+  fold: 'https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3',
+};
+
+export const playSound = (type, volume = 0.3) => {
+  try {
+    const audio = new Audio(sounds[type] || sounds.chip);
+    audio.volume = volume;
+    audio.play().catch(() => {});
+  } catch (e) {}
+};
 
 // API Helper
 export const api = {
@@ -44,6 +60,7 @@ function GameProvider({ children }) {
     showProbabilities: true,
     showCoaching: true,
     aiDifficulty: "adaptive",
+    soundEnabled: true,
   });
   const [coaching, setCoaching] = useState(null);
   const [userId] = useState(() => localStorage.getItem('poker_user_id') || (() => {
@@ -53,6 +70,12 @@ function GameProvider({ children }) {
   })());
   const [stats, setStats] = useState(null);
   const [history, setHistory] = useState([]);
+
+  const playSoundIfEnabled = useCallback((type, volume = 0.3) => {
+    if (settings.soundEnabled) {
+      playSound(type, volume);
+    }
+  }, [settings.soundEnabled]);
 
   const createNewGame = useCallback(async () => {
     setLoading(true);
@@ -69,7 +92,7 @@ function GameProvider({ children }) {
       const newGameId = res.data.game_id;
       setGameId(newGameId);
       
-      // Auto-fetch game state and start first hand
+      // Auto-fetch game state
       const gameRes = await api.getGame(newGameId);
       setGame(gameRes.data.game);
       setProbabilities(gameRes.data.probabilities);
@@ -89,13 +112,14 @@ function GameProvider({ children }) {
       const res = await api.startHand(gameId);
       setGame(res.data.game);
       setProbabilities(res.data.probabilities);
+      playSoundIfEnabled('deal');
       toast.success("Cards dealt!");
     } catch (e) {
       console.error(e);
       toast.error(e.response?.data?.detail || "Failed to start hand");
     }
     setLoading(false);
-  }, [gameId]);
+  }, [gameId, playSoundIfEnabled]);
 
   const performAction = useCallback(async (action, amount = 0) => {
     if (!gameId) return;
@@ -109,6 +133,10 @@ function GameProvider({ children }) {
       if (res.data.game.phase === "showdown" || res.data.game.phase === "finished") {
         const humanPlayer = res.data.game.players.find(p => p.is_human);
         const won = res.data.game.winner_id === humanPlayer?.id;
+        
+        if (won) {
+          playSoundIfEnabled('win', 0.4);
+        }
         
         // Update stats
         await api.updateStats(userId, won, res.data.game.pot, res.data.game.winner_hand);
@@ -131,7 +159,7 @@ function GameProvider({ children }) {
       toast.error(e.response?.data?.detail || "Action failed");
     }
     setLoading(false);
-  }, [gameId, settings.showCoaching, userId]);
+  }, [gameId, settings.showCoaching, userId, playSoundIfEnabled]);
 
   const loadStats = useCallback(async () => {
     try {
@@ -172,6 +200,7 @@ function GameProvider({ children }) {
     performAction,
     loadStats,
     loadHistory,
+    playSoundIfEnabled,
   };
 
   return (

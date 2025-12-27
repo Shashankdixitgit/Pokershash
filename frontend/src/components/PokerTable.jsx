@@ -1,35 +1,63 @@
+import { useState, useEffect, useRef } from "react";
 import { useGame } from "@/App";
 import PlayingCard from "./PlayingCard";
 import PlayerSeat from "./PlayerSeat";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useEffect } from "react";
 
 export default function PokerTable() {
   const { game } = useGame();
-  const [animatingChips, setAnimatingChips] = useState([]);
+  const [flyingChips, setFlyingChips] = useState([]);
+  const prevPotRef = useRef(0);
 
-  // Animate chips when pot changes
+  // Animate chips flying to pot when pot increases
   useEffect(() => {
-    if (game?.pot > 0 && game?.game_log?.length > 0) {
-      const lastLog = game.game_log[game.game_log.length - 1];
+    if (game?.pot > prevPotRef.current && prevPotRef.current > 0) {
+      const diff = game.pot - prevPotRef.current;
+      // Find who just bet (last active player who has current_bet or just acted)
+      const lastLog = game.game_log?.[game.game_log.length - 1] || "";
+      const playerName = lastLog.split(' ')[0];
+      const playerIndex = game.players.findIndex(p => p.name === playerName);
       
-      // Check for blind posts or bets
-      if (lastLog.includes('blind') || lastLog.includes('calls') || lastLog.includes('raises')) {
-        const playerName = lastLog.split(' ')[0];
-        const player = game.players.find(p => p.name === playerName);
-        if (player) {
-          const chipAnim = {
-            id: Date.now(),
-            from: player.position,
-          };
-          setAnimatingChips(prev => [...prev, chipAnim]);
-          setTimeout(() => {
-            setAnimatingChips(prev => prev.filter(c => c.id !== chipAnim.id));
-          }, 600);
+      if (playerIndex >= 0) {
+        const chipCount = Math.min(Math.ceil(diff / 20), 5);
+        const newChips = [];
+        
+        for (let i = 0; i < chipCount; i++) {
+          newChips.push({
+            id: `${Date.now()}-${i}`,
+            playerIndex,
+            delay: i * 0.1
+          });
         }
+        
+        setFlyingChips(prev => [...prev, ...newChips]);
+        
+        // Play chip sound
+        playSound('chip');
+        
+        // Remove chips after animation
+        setTimeout(() => {
+          setFlyingChips(prev => prev.filter(c => !newChips.find(nc => nc.id === c.id)));
+        }, 800);
       }
     }
-  }, [game?.pot, game?.game_log?.length]);
+    prevPotRef.current = game?.pot || 0;
+  }, [game?.pot]);
+
+  // Play sound effect
+  const playSound = (type) => {
+    const sounds = {
+      chip: 'https://assets.mixkit.co/active_storage/sfx/2003/2003-preview.mp3',
+      card: 'https://assets.mixkit.co/active_storage/sfx/2019/2019-preview.mp3',
+      win: 'https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3'
+    };
+    
+    try {
+      const audio = new Audio(sounds[type]);
+      audio.volume = 0.3;
+      audio.play().catch(() => {});
+    } catch (e) {}
+  };
 
   if (!game) return null;
 
@@ -64,6 +92,21 @@ export default function PokerTable() {
     return positions[total]?.[index] || positions[6][index] || {};
   };
 
+  // Get starting position for chip animation based on player index
+  const getChipStartPosition = (playerIndex, total) => {
+    const angles = {
+      6: [270, 210, 150, 90, 30, 330],
+      4: [270, 180, 90, 0],
+      8: [270, 225, 180, 135, 90, 45, 0, 315]
+    };
+    const angle = (angles[total]?.[playerIndex] || 0) * (Math.PI / 180);
+    const radius = 180;
+    return {
+      x: Math.cos(angle) * radius,
+      y: Math.sin(angle) * radius
+    };
+  };
+
   // Realistic poker chip component
   const PokerChip = ({ color, size = 28, className = "" }) => (
     <div 
@@ -76,7 +119,6 @@ export default function PokerTable() {
         border: `3px dashed rgba(255,255,255,0.4)`,
       }}
     >
-      {/* Inner circle */}
       <div 
         className="absolute rounded-full"
         style={{
@@ -94,7 +136,6 @@ export default function PokerTable() {
   // Chip stack for pot
   const ChipStack = ({ amount }) => (
     <div className="relative flex items-end justify-center" style={{ height: 50, width: 60 }}>
-      {/* Stack of chips */}
       <div className="relative">
         {amount > 0 && <PokerChip color="#e74c3c" size={32} className="absolute" style={{ bottom: 0 }} />}
         {amount > 20 && <PokerChip color="#3498db" size={32} className="absolute" style={{ bottom: 6 }} />}
@@ -104,6 +145,8 @@ export default function PokerTable() {
       </div>
     </div>
   );
+
+  const chipColors = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6'];
 
   return (
     <div className="relative" style={{ width: '820px', height: '440px' }} data-testid="poker-table">
@@ -116,7 +159,7 @@ export default function PokerTable() {
           boxShadow: 'inset 0 0 80px rgba(0,0,0,0.25), 0 10px 40px rgba(0,0,0,0.5)'
         }}
       >
-        {/* Wood grain texture on border */}
+        {/* Wood grain texture */}
         <div 
           className="absolute -inset-[14px] rounded-[214px] pointer-events-none"
           style={{
@@ -127,15 +170,16 @@ export default function PokerTable() {
         {/* Inner felt border */}
         <div className="absolute inset-6 rounded-[170px] border-2 border-[#1a5c1a]/30" />
         
-        {/* Center content - Pot and Community Cards */}
+        {/* Center content */}
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3">
-          {/* Pot display with realistic chips */}
+          {/* Pot display */}
           <div className="flex items-center gap-4">
             <ChipStack amount={game.pot} />
             <motion.span 
               key={game.pot}
-              initial={{ scale: 1.2, color: '#ffd700' }}
+              initial={{ scale: 1.3, color: '#ffd700' }}
               animate={{ scale: 1, color: '#ffffff' }}
+              transition={{ duration: 0.3 }}
               className="text-white text-4xl font-bold"
               style={{ textShadow: '2px 2px 6px rgba(0,0,0,0.6)' }}
             >
@@ -168,30 +212,40 @@ export default function PokerTable() {
           </div>
         </div>
 
-        {/* Animated chips flying to pot */}
+        {/* Flying chips animation */}
         <AnimatePresence>
-          {animatingChips.map(chip => (
-            <motion.div
-              key={chip.id}
-              initial={{ 
-                opacity: 1, 
-                scale: 1,
-                x: chip.from < 3 ? -150 : 150,
-                y: chip.from === 0 ? 100 : chip.from === 3 ? -100 : 0
-              }}
-              animate={{ 
-                opacity: 0, 
-                scale: 0.5,
-                x: 0,
-                y: 0
-              }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.5, ease: "easeOut" }}
-              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-            >
-              <PokerChip color="#e74c3c" size={24} />
-            </motion.div>
-          ))}
+          {flyingChips.map(chip => {
+            const startPos = getChipStartPosition(chip.playerIndex, game.players.length);
+            return (
+              <motion.div
+                key={chip.id}
+                initial={{ 
+                  x: startPos.x,
+                  y: startPos.y,
+                  scale: 1,
+                  opacity: 1
+                }}
+                animate={{ 
+                  x: 0,
+                  y: -20,
+                  scale: 0.8,
+                  opacity: 1
+                }}
+                exit={{ opacity: 0 }}
+                transition={{ 
+                  duration: 0.5, 
+                  delay: chip.delay,
+                  ease: "easeOut" 
+                }}
+                className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20"
+              >
+                <PokerChip 
+                  color={chipColors[chip.playerIndex % chipColors.length]} 
+                  size={24} 
+                />
+              </motion.div>
+            );
+          })}
         </AnimatePresence>
       </div>
 

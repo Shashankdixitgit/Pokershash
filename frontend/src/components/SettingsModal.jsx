@@ -16,10 +16,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { Settings, Users, DollarSign, Brain, Eye } from "lucide-react";
+import { Settings, Users, DollarSign, Brain, Eye, Volume2 } from "lucide-react";
 
 export default function SettingsModal({ open, onOpenChange }) {
-  const { settings, setSettings, createNewGame } = useGame();
+  const { settings, setSettings } = useGame();
 
   const updateSetting = (key, value) => {
     setSettings(prev => ({ ...prev, [key]: value }));
@@ -110,9 +110,25 @@ export default function SettingsModal({ open, onOpenChange }) {
 
           <Separator />
 
-          {/* Learning Features */}
+          {/* Sound & Learning Features */}
           <div className="space-y-4">
-            <h4 className="text-sm font-medium">Learning Features</h4>
+            <h4 className="text-sm font-medium">Sound & Features</h4>
+
+            {/* Sound Effects */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Volume2 className="h-4 w-4 text-muted-foreground" />
+                <Label htmlFor="sound" className="text-sm">
+                  Sound Effects
+                </Label>
+              </div>
+              <Switch
+                id="sound"
+                checked={settings.soundEnabled}
+                onCheckedChange={(checked) => updateSetting("soundEnabled", checked)}
+                data-testid="sound-switch"
+              />
+            </div>
 
             {/* Probability Panel */}
             <div className="flex items-center justify-between">
