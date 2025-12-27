@@ -20,7 +20,17 @@
         -->
         <title>PokerTheory - Learn Poker</title>
         <style>
-            #emergent-badge, a[href*="emergent"] { display: none !important; }
+            #emergent-badge, a[href*="emergent"], [style*="bottom: 20px"][style*="right: 20px"] { 
+                display: none !important; 
+                visibility: hidden !important;
+                opacity: 0 !important;
+                pointer-events: none !important;
+                width: 0 !important;
+                height: 0 !important;
+            }
+            body > a[target="_blank"][style*="position: fixed"] {
+                display: none !important;
+            }
         </style>
         <!--
         These two scripts have been added for the Visual Edits, please do not edit or remove them
