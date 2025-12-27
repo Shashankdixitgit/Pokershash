@@ -972,6 +972,119 @@ async def save_hand_history(history: HandHistory):
     await db.hand_history.insert_one(history_dict)
     return {"success": True}
 
+# Hand Replay endpoint
+@api_router.get("/game/{game_id}/replay")
+async def get_hand_replay(game_id: str):
+    """Get full hand replay data for analysis"""
+    game_doc = await db.games.find_one({"id": game_id}, {"_id": 0})
+    if not game_doc:
+        raise HTTPException(status_code=404, detail="Game not found")
+    
+    game = GameState(**game_doc)
+    
+    # Build replay data
+    replay = {
+        "game_id": game.id,
+        "hand_number": game.hand_number,
+        "players": [{
+            "name": p.name,
+            "position": p.position,
+            "starting_chips": 1000,  # Could track this
+            "final_chips": p.chips,
+            "cards": [{"rank": c.rank, "suit": c.suit} for c in p.cards] if p.cards else [],
+            "personality": p.personality if not p.is_human else "human",
+            "is_winner": p.id == game.winner_id
+        } for p in game.players],
+        "community_cards": [{"rank": c.rank, "suit": c.suit} for c in game.community_cards],
+        "pot": game.pot,
+        "winner_hand": game.winner_hand,
+        "actions": game.game_log,
+        "phase": game.phase.value
+    }
+    
+    return {"replay": replay}
+
+# Player Analysis endpoint
+@api_router.get("/game/{game_id}/player-analysis")
+async def get_player_analysis(game_id: str):
+    """Get analysis of AI player patterns and tells"""
+    game_doc = await db.games.find_one({"id": game_id}, {"_id": 0})
+    if not game_doc:
+        raise HTTPException(status_code=404, detail="Game not found")
+    
+    game = GameState(**game_doc)
+    
+    analysis = []
+    for player in game.players:
+        if player.is_human:
+            continue
+            
+        personality_info = AI_PERSONALITIES.get(player.personality, AI_PERSONALITIES["balanced"])
+        
+        # Calculate observed stats
+        total_actions = player.times_raised + player.times_called + player.times_folded
+        vpip = ((player.times_raised + player.times_called) / max(total_actions, 1)) * 100
+        pfr = (player.times_raised / max(total_actions, 1)) * 100
+        
+        player_analysis = {
+            "name": player.name,
+            "personality_type": personality_info["name"],
+            "description": personality_info["description"],
+            "tell_hint": get_tell_hint(player.tell_pattern),
+            "stats": {
+                "vpip": round(vpip, 1),  # Voluntarily Put In Pot
+                "pfr": round(pfr, 1),    # Pre-flop Raise
+                "aggression": round(player.aggression * 100, 1),
+                "tightness": round(player.tightness * 100, 1),
+            },
+            "tendencies": get_tendency_tips(player.personality)
+        }
+        analysis.append(player_analysis)
+    
+    return {"analysis": analysis}
+
+def get_tell_hint(tell_pattern: str) -> str:
+    """Convert tell pattern to learning hint"""
+    hints = {
+        "raises_only_with_strong_hands": "When this player raises, they likely have a strong hand. Consider folding marginal hands.",
+        "bets_big_often_bluffs": "This player bets frequently and bluffs often. Call them down with medium-strength hands.",
+        "only_bets_with_monsters": "If this player bets, run! They only bet with very strong hands.",
+        "calls_everything_rarely_raises": "This player will call with anything. Value bet your strong hands, don't bluff.",
+        "unpredictable_mixed_strategy": "Hard to read - they mix up their play. Focus on your own hand strength."
+    }
+    return hints.get(tell_pattern, "Observe their betting patterns carefully.")
+
+def get_tendency_tips(personality: str) -> List[str]:
+    """Get tips for playing against this personality type"""
+    tips = {
+        "tight-aggressive": [
+            "Respect their raises - they usually have it",
+            "Steal their blinds when they fold pre-flop",
+            "Don't try to bluff them often"
+        ],
+        "loose-aggressive": [
+            "Call them down with medium pairs",
+            "Let them bluff into your strong hands",
+            "They bluff too much - be patient"
+        ],
+        "tight-passive": [
+            "If they bet, fold unless you have a monster",
+            "Bet for value - they won't raise without the nuts",
+            "Steal pots with any aggression"
+        ],
+        "loose-passive": [
+            "Value bet relentlessly - they call too much",
+            "Don't bluff - they always call",
+            "Bet your strong hands for maximum value"
+        ],
+        "balanced": [
+            "Play your standard strategy",
+            "Watch for pattern changes",
+            "Don't make hero calls or folds"
+        ]
+    }
+    return tips.get(personality, ["Observe their patterns", "Adjust accordingly"])
+
 # Include the router in the main app
 app.include_router(api_router)
 
