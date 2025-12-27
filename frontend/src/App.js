@@ -102,7 +102,7 @@ function GameProvider({ children }) {
       const gameRes = await api.getGame(newGameId);
       setGame(gameRes.data.game);
       setProbabilities(gameRes.data.probabilities);
-      toast.success("Game created! Click 'Deal' to start.");
+      // Game created silently - no toast
     } catch (e) {
       console.error(e);
       toast.error("Failed to create game");
@@ -144,7 +144,7 @@ function GameProvider({ children }) {
       const gameRes = await api.getGame(newGameId);
       setGame(gameRes.data.game);
       setProbabilities(gameRes.data.probabilities);
-      toast.success("Tournament started! Good luck!");
+      // Tournament started silently - no toast
     } catch (e) {
       console.error(e);
       toast.error("Failed to create tournament");
@@ -181,7 +181,7 @@ function GameProvider({ children }) {
         }
       }
       
-      toast.success("Cards dealt!");
+      // Cards dealt silently - no toast
     } catch (e) {
       console.error(e);
       toast.error(e.response?.data?.detail || "Failed to start hand");
