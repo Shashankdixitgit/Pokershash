@@ -375,17 +375,24 @@ AI_NAMES = [
 ]
 
 def get_ai_action(player: Player, game: GameState) -> tuple:
-    """Determine AI player action based on personality, hand strength, and game state"""
+    """Determine AI player action based on personality, hand strength, game state, and difficulty"""
     all_cards = player.cards + game.community_cards
     hand_rank, _, _ = evaluate_hand(all_cards) if len(all_cards) >= 2 else (0, [], "")
     
     call_amount = game.current_bet - player.current_bet
     pot_odds = call_amount / (game.pot + call_amount + 1) if (game.pot + call_amount) > 0 else 0
     
-    # Get personality modifiers
-    tightness = player.tightness
-    aggression_mod = player.aggression
-    bluff_freq = player.bluff_frequency
+    # Get difficulty modifiers
+    difficulty = DIFFICULTY_MODIFIERS.get(game.ai_difficulty, DIFFICULTY_MODIFIERS["casual"])
+    fold_threshold = difficulty["fold_threshold"]
+    bluff_mult = difficulty["bluff_multiplier"]
+    aggression_mult = difficulty["aggression_multiplier"]
+    tightness_bonus = difficulty["tightness_bonus"]
+    
+    # Get personality modifiers adjusted by difficulty
+    tightness = min(1.0, max(0.0, player.tightness + tightness_bonus))
+    aggression_mod = min(1.0, player.aggression * aggression_mult)
+    bluff_freq = player.bluff_frequency * bluff_mult
     
     # Calculate hand strength for preflop (hole cards only)
     preflop_strength = 0
@@ -435,7 +442,7 @@ def get_ai_action(player: Player, game: GameState) -> tuple:
         # Calling Station: Almost never raises
         tell_action = "call"
     
-    # Monster hands (Full House+)
+    # Monster hands (Full House+) - Always play aggressively
     if hand_rank >= 7:
         # Personality affects slowplay vs fastplay
         if player.tell_pattern == "only_bets_with_monsters":
@@ -447,7 +454,7 @@ def get_ai_action(player: Player, game: GameState) -> tuple:
             return (PlayerAction.RAISE, max(raise_amount, game.big_blind * 3))
         return (PlayerAction.CALL, call_amount)
     
-    # Strong hands (Straight, Flush)
+    # Strong hands (Straight, Flush) - Play aggressively
     elif hand_rank >= 5:
         if call_amount == 0:
             if rand < (0.5 + aggression_mod * 0.4):
