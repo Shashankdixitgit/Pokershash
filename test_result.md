@@ -244,3 +244,5 @@ test_plan:
 agent_communication:
   - agent: "main"
     message: "Implemented clean welcome page with PokerShash branding and redesigned action buttons. Please test: 1) Home page loads correctly with game mode cards, 2) Action buttons work properly during gameplay, 3) Opponents tab in Hand Analysis shows player statistics"
+  - agent: "main"
+    message: "Major updates: 1) Removed toaster notifications, 2) Updated difficulty levels (Learner/Casual/Pro/Royal), 3) Enhanced AI coaching with detailed analysis, 4) Winner chip animation with countup, 5) Smoother card dealing animation, 6) Colored action bubbles"
