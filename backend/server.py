@@ -454,6 +454,9 @@ async def start_hand(game_id: str):
     game.phase = GamePhase.PREFLOP
     game.hand_number += 1
     
+    # Process AI actions until human's turn
+    game = await process_ai_turns(game)
+    
     # Update database
     game_dict = game.model_dump()
     game_dict['created_at'] = game_dict['created_at'].isoformat()
