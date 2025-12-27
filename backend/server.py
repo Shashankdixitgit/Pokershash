@@ -107,7 +107,35 @@ class GameSettings(BaseModel):
     big_blind: int = 20
     show_probabilities: bool = True
     show_coaching: bool = True
-    ai_difficulty: str = "adaptive"
+    ai_difficulty: str = "casual"  # learner, casual, pro, royal
+
+# Difficulty modifiers for AI behavior
+DIFFICULTY_MODIFIERS = {
+    "learner": {
+        "fold_threshold": 0.6,   # More likely to fold
+        "bluff_multiplier": 0.3,  # Less bluffing
+        "aggression_multiplier": 0.5,
+        "tightness_bonus": 0.2,  # Plays tighter
+    },
+    "casual": {
+        "fold_threshold": 0.4,
+        "bluff_multiplier": 0.7,
+        "aggression_multiplier": 0.8,
+        "tightness_bonus": 0.0,
+    },
+    "pro": {
+        "fold_threshold": 0.2,   # Rarely folds without reason
+        "bluff_multiplier": 1.2,
+        "aggression_multiplier": 1.2,
+        "tightness_bonus": -0.1,  # Plays looser
+    },
+    "royal": {
+        "fold_threshold": 0.1,   # Almost never folds
+        "bluff_multiplier": 1.5,
+        "aggression_multiplier": 1.5,
+        "tightness_bonus": -0.2,
+    }
+}
 
 class CreateGameRequest(BaseModel):
     settings: GameSettings
