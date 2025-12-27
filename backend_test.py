@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 
 class PokerAPITester:
-    def __init__(self, base_url="https://pokertheory.preview.emergentagent.com"):
+    def __init__(self, base_url="https://hold-em-coach.preview.emergentagent.com"):
         self.base_url = base_url
         self.api_url = f"{base_url}/api"
         self.game_id = None
