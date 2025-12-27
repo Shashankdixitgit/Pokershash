@@ -18,12 +18,12 @@ export default function PokerTable() {
         { top: '50%', right: '12%', transform: 'translateY(-50%)' },
       ],
       6: [
-        { bottom: '4%', left: '50%', transform: 'translateX(-50%)' },
-        { bottom: '25%', left: '8%' },
-        { top: '25%', left: '8%' },
-        { top: '4%', left: '50%', transform: 'translateX(-50%)' },
-        { top: '25%', right: '8%' },
-        { bottom: '25%', right: '8%' },
+        { bottom: '0%', left: '50%', transform: 'translateX(-50%)' },
+        { bottom: '30%', left: '5%' },
+        { top: '30%', left: '5%' },
+        { top: '0%', left: '50%', transform: 'translateX(-50%)' },
+        { top: '30%', right: '5%' },
+        { bottom: '30%', right: '5%' },
       ],
       8: [
         { bottom: '4%', left: '50%', transform: 'translateX(-50%)' },
